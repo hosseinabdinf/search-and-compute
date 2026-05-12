@@ -1,0 +1,27 @@
+%% Hybrid Homomorphic Encryption
+%% AES Transciphering
+
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant CS as Cloud Storage
+    participant SP as Service Provider
+
+    Note over U: sk, pk = HE.KeyGen(), <br/> K = AES.KeyGen(), <br/> ck = HHE.Encap(sk, pk, K)
+    Note over U: ciphertext = AES.Enc(K, data)
+
+    U->>CS: {ciphertext}
+    Note over CS: store {id, ciphertext}
+
+    U->>SP: {pk, ck}
+
+    alt
+        U-->>SP: {req f(), id}
+        SP-->>CS: {id}
+        CS->>SP: {ciphertext}
+        Note over SP: c=HHE.Transcipher(pk, ciphertext)
+        Note over SP: c' = HE.Eval(pk, c, f())
+        SP ->> U: {c'}
+    end
+
+    Note over U: res = HE.Dec(c')
