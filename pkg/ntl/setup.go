@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-// NewClientState generates empty user-side TA/DA state using the default SKE.
+// NewClientState generates an empty user-side TA / DA state using the default SKE.
 // Passing a single KeyMaterial restores keys with the default/built-in scheme.
 func NewClientState(keys ...*KeyMaterial) (*ClientState, error) {
 	if len(keys) > 1 {
@@ -19,8 +19,8 @@ func NewClientState(keys ...*KeyMaterial) (*ClientState, error) {
 	return NewClientStateWithSKE(DefaultSKE())
 }
 
-// NewClientStateWithSKE generates empty user-side TA/DA state using the chosen
-// SKE. Passing a single KeyMaterial restores state with the chosen SKE.
+// NewClientStateWithSKE generates an empty user-side TA / DA state using the chosen
+// SKE. Passing a single KeyMaterial restores the state with the chosen SKE.
 func NewClientStateWithSKE(ske SKE, keys ...*KeyMaterial) (*ClientState, error) {
 	if len(keys) > 1 {
 		return nil, fmt.Errorf("NewClientStateWithSKE accepts at most one KeyMaterial")
@@ -62,7 +62,7 @@ func NewKeyMaterialForSKE(ske SKE) (*KeyMaterial, error) {
 	return &KeyMaterial{KG: kg, KSKE: kske, SKEScheme: schemeIDOf(ske)}, nil
 }
 
-// NewClientStateWithKeys builds user-side state from caller-provided keys using
+// NewClientStateWithKeys builds a user-side state from caller-provided keys using
 // the default SKE. It is kept for compatibility with the AES-GCM-only API.
 func NewClientStateWithKeys(kg []byte, kske []byte) (*ClientState, error) {
 	return NewClientStateWithKeysAndSKE(kg, kske, DefaultSKE())
@@ -107,7 +107,7 @@ func NewClientStateFromKeys(keys *KeyMaterial) (*ClientState, error) {
 	return NewClientStateFromKeysWithSKE(keys, ske)
 }
 
-// NewClientStateFromKeysWithSKE restores user-side state using caller-provided
+// NewClientStateFromKeysWithSKE restores the user-side state using caller-provided
 // key material and an explicit SKE implementation. Use this for custom schemes.
 func NewClientStateFromKeysWithSKE(keys *KeyMaterial, ske SKE) (*ClientState, error) {
 	if keys == nil {

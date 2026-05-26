@@ -1,32 +1,31 @@
 package hera
 
 import (
+	"bytes"
 	"crypto/rand"
 	"reflect"
+	"reveal-no-query/pkg/ske"
+	"reveal-no-query/utils"
 	"testing"
-
-	"github.com/hosseinabdinf/sherdal/ske"
-	"github.com/hosseinabdinf/sherdal/utils"
 )
 
 func TestHera(t *testing.T) {
-	logger := utils.NewLogger(utils.DEBUG)
 	for _, tc := range TestVector {
 
-		// generate symmetric key
-		var key ske.Key
+		hera, err := NewHera(tc.Params)
+		utils.HandleError(err)
+
+		var key []byte
 		t.Run("HeraSymKeyGen", func(t *testing.T) {
-			key = GenerateSymKey(tc.Params)
+			key, err = hera.Gen()
+			utils.HandleError(err)
 		})
 
-		// create a new HERA instance
-		heraCipher := NewHera(key, tc.Params)
-		encryptor := heraCipher.NewEncryptor()
 		maxSlot := tc.Params.GetBlockSize()
 
 		var plaintext ske.Plaintext
-		var decrypted ske.Plaintext
-		var ciphertext ske.Ciphertext
+		var ciphertext []byte
+		var decrypted []byte
 
 		// generate random plaintext
 		plaintext = make(ske.Plaintext, maxSlot)
@@ -35,64 +34,58 @@ func TestHera(t *testing.T) {
 		}
 
 		t.Run("HeraEncryptionTest", func(t *testing.T) {
-			ciphertext = encryptor.Encrypt(plaintext)
-			logger.PrintMemUsage("HeraEncryptionTest")
+			ciphertext, err = hera.Enc(key, plaintext.ToBytes())
+			utils.HandleError(err)
 		})
 
 		t.Run("HeraDecryptionTest", func(t *testing.T) {
-			decrypted = encryptor.Decrypt(ciphertext)
-			logger.PrintMemUsage("HeraDecryptionTest")
+			decrypted, err = hera.Dec(key, ciphertext)
+			utils.HandleError(err)
 		})
 
-		logger.PrintFormatted("[BlockSize=%d | Modulus=%d | Rounds=%d]", tc.Params.GetBlockSize(), tc.Params.GetModulus(), tc.Params.GetRounds())
-		logger.PrintSummarizedVector("symKey", key, len(key))
-		logger.PrintSummarizedVector("ciphertext", ciphertext, len(ciphertext))
-		logger.PrintSummarizedVector("plaintext", plaintext, len(plaintext))
-		logger.PrintSummarizedVector("decrypted", decrypted, len(decrypted))
-
 		t.Run("HeraTest", func(t *testing.T) {
-			if reflect.DeepEqual(plaintext, decrypted) {
-				logger.PrintMessage("Got the same plaintext, it is working fine.")
-			} else {
-				logger.PrintMessage("The plaintext after DEC is different, decryption failure!")
+			if !reflect.DeepEqual(plaintext, ske.PlaintextFromBytes(decrypted)) {
+				t.Logf("The plaintext after DEC is different, decryption failure!")
 				t.Fail()
 			}
 		})
+
+		logger := utils.NewLogger(utils.DEBUG)
+		logger.PrintFormatted("Hera [BlockSize=%d | Modulus=%d | Rounds=%d]",
+			tc.Params.GetBlockSize(),
+			tc.Params.GetModulus(),
+			tc.Params.GetRounds())
+		logger.PrintSummarizedVector("Plaintext", plaintext, 10)
+		logger.PrintSummarizedVector("Decrypted", ske.PlaintextFromBytes(decrypted), 10)
 	}
 }
 
-func TestHeraEncryptDecryptPartialBlock(t *testing.T) {
-	params := Hera5Params2816
-	key := GenerateSymKey(params)
-	encryptor := NewHera(key, params).NewEncryptor()
-
-	plaintext := make(ske.Plaintext, params.GetBlockSize()+3)
-	for i := range plaintext {
-		plaintext[i] = utils.SampleZqx(rand.Reader, params.GetModulus())
+func TestHeraRoundTripsArbitraryBytes(t *testing.T) {
+	hera, err := NewHera(Hera5Params2816)
+	if err != nil {
+		t.Fatalf("new hera: %v", err)
+	}
+	key, err := hera.Gen()
+	if err != nil {
+		t.Fatalf("gen: %v", err)
 	}
 
-	nonce := []byte{0, 0, 0, 0, 0, 0, 0, 11}
-	ciphertext := encryptor.EncryptWithNonce(plaintext, nonce)
-	decrypted := encryptor.DecryptWithNonce(ciphertext, nonce)
-
-	if !reflect.DeepEqual(plaintext, decrypted) {
-		t.Fatalf("partial-block round trip mismatch\nplaintext=%v\ndecrypted=%v", plaintext, decrypted)
+	plaintext := []byte{
+		0, 0, 0, 1, 1, 0xff, 0xfe,
+		0, 0, 0, 0x20, 0x80, 0x7f, 0x55,
+		0xde, 0xad, 0xbe, 0xef, 0, 0, 0, 8,
+		0, 0, 0, 0, 0, 0, 0, 1,
+		0, 0, 0, 2, 'f', '1',
 	}
-}
-
-func TestHeraEncryptorKeyStreamAllocatesRows(t *testing.T) {
-	params := Hera4Params2816
-	key := GenerateSymKey(params)
-	encryptor := NewHera(key, params).NewEncryptor()
-
-	keyStream := encryptor.KeyStreamWithNonce(params.GetBlockSize()+1, []byte{0, 0, 0, 0, 0, 0, 0, 3})
-	if len(keyStream) != 2 {
-		t.Fatalf("expected 2 keystream blocks, got %d", len(keyStream))
+	ciphertext, err := hera.Enc(key, plaintext)
+	if err != nil {
+		t.Fatalf("enc: %v", err)
 	}
-
-	for i := range keyStream {
-		if len(keyStream[i]) != params.GetBlockSize() {
-			t.Fatalf("expected block %d to have size %d, got %d", i, params.GetBlockSize(), len(keyStream[i]))
-		}
+	decrypted, err := hera.Dec(key, ciphertext)
+	if err != nil {
+		t.Fatalf("dec: %v", err)
+	}
+	if !bytes.Equal(decrypted, plaintext) {
+		t.Fatalf("decrypted bytes differ:\ngot  %x\nwant %x", decrypted, plaintext)
 	}
 }

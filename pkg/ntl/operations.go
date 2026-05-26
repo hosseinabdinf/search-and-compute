@@ -37,6 +37,7 @@ func AddFileBytes(client *ClientState, csp *CSPState, fileID FileID, plaintext [
 			return fmt.Errorf("dictionary address collision for %x", addr)
 		}
 		valuePlain := encodeIndexValue(addr, fileID, pos)
+		//fmt.Println("Len: ", len(valuePlain), " - Value: ", string(valuePlain))
 		valueCipher, err := client.SKE.Enc(client.Keys.KSKE, valuePlain)
 		if err != nil {
 			return fmt.Errorf("SKE.Enc Dict value: %w", err)

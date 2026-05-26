@@ -1,31 +1,29 @@
 package rubato
 
 import (
+	"bytes"
 	"crypto/rand"
-	"math"
-	"reflect"
+	"reveal-no-query/pkg/ske"
+	"reveal-no-query/utils"
 	"testing"
-
-	"github.com/hosseinabdinf/sherdal/ske"
-	"github.com/hosseinabdinf/sherdal/utils"
 )
 
 func TestRubato(t *testing.T) {
-	logger := utils.NewLogger(utils.DEBUG)
 	for _, tc := range TestsVector {
-		// generate symmetric key
-		var key ske.Key
+
+		rubato, err := NewRubato(tc.Params)
+		utils.HandleError(err)
+
+		var key []byte
 		t.Run("RubatoSymKeyGen", func(t *testing.T) {
-			key = GenerateSymKey(tc.Params)
+			key, err = rubato.Gen()
 		})
 
-		symRubato := NewRubato(key, tc.Params)
-		encryptor := symRubato.NewEncryptor()
 		maxSlot := tc.Params.GetBlockSize()
 
 		var plaintext ske.Plaintext
-		var decrypted ske.Plaintext
-		var ciphertext ske.Ciphertext
+		var decrypted []byte
+		var ciphertext []byte
 
 		// generate random plaintext
 		plaintext = make(ske.Plaintext, maxSlot)
@@ -34,66 +32,61 @@ func TestRubato(t *testing.T) {
 		}
 
 		t.Run("RubatoEncryptionTest", func(t *testing.T) {
-			ciphertext = encryptor.Encrypt(plaintext)
-			logger.PrintMemUsage("RubatoEncryptionTest")
+			ciphertext, err = rubato.Enc(key, plaintext.ToBytes())
+			utils.HandleError(err)
 		})
 
 		t.Run("RubatoDecryptionTest", func(t *testing.T) {
-			decrypted = encryptor.Decrypt(ciphertext)
-			logger.PrintMemUsage("RubatoDecryptionTest")
+			decrypted, err = rubato.Dec(key, ciphertext)
+			utils.HandleError(err)
 		})
 
-		logger.PrintFormatted("[BlockSize=%d | Modulus=%d | Rounds=%d | Sigma=%f]", tc.Params.BlockSize, tc.Params.Modulus, tc.Params.Rounds, tc.Params.Sigma)
-		logger.PrintSummarizedVector("symKey", key, len(key))
-		logger.PrintSummarizedVector("ciphertext", ciphertext, len(ciphertext))
-		logger.PrintSummarizedVector("plaintext", plaintext, len(plaintext))
-		logger.PrintSummarizedVector("decrypted", decrypted, len(decrypted))
-
-		precision, lost := encryptor.GetPrecisionAndLoss(plaintext, decrypted)
-		logger.PrintFormatted("Precision= %f, Lost= %f", precision, lost)
+		precision, lost, err := rubato.GetPrecisionAndLoss(plaintext, ske.PlaintextFromBytes(decrypted))
+		t.Logf("Precision= %f, Lost= %f", precision, lost)
 
 		t.Run("RubatoTest", func(t *testing.T) {
-			if precision > float64(95) {
-				logger.PrintMessage("Got precision > 95%, it is working fine.")
-			} else {
-				logger.PrintMessage("Got precision < 95%, decryption failure!")
+			if precision < float64(95) {
+				t.Log("Got precision < 95%, decryption failure!")
 				t.Fail()
 			}
 		})
+
+		logger := utils.NewLogger(utils.DEBUG)
+		logger.PrintFormatted("Rubato [BlockSize=%d | Modulus=%d | Rounds=%d]",
+			tc.Params.GetBlockSize(),
+			tc.Params.GetModulus(),
+			tc.Params.GetRounds())
+		logger.PrintSummarizedVector("Plaintext", plaintext, 10)
+		logger.PrintSummarizedVector("Decrypted", ske.PlaintextFromBytes(decrypted), 10)
 	}
 }
 
-func TestRubatoEncryptDecryptPartialBlock(t *testing.T) {
-	params := Rubato5Param2616
-	params.Sigma = 0
-
-	key := GenerateSymKey(params)
-	encryptor := NewRubato(key, params).NewEncryptor()
-
-	payloadSize := params.GetBlockSize() - 4
-	plaintext := make(ske.Plaintext, payloadSize+3)
-	for i := range plaintext {
-		plaintext[i] = utils.SampleZq(rand.Reader, params.GetModulus())
+func TestRubatoRoundTripsArbitraryBytes(t *testing.T) {
+	rubato, err := NewRubato(Rubato5Param2616)
+	if err != nil {
+		t.Fatalf("new rubato: %v", err)
+	}
+	key, err := rubato.Gen()
+	if err != nil {
+		t.Fatalf("gen: %v", err)
 	}
 
-	nonce := []byte{0, 0, 0, 0, 0, 0, 0, 5}
-	ciphertext := encryptor.EncryptWithNonce(plaintext, nonce)
-	decrypted := encryptor.DecryptWithNonce(ciphertext, nonce)
-
-	if !reflect.DeepEqual(plaintext, decrypted) {
-		t.Fatalf("partial-block round trip mismatch\nplaintext=%v\ndecrypted=%v", plaintext, decrypted)
+	plaintext := []byte{
+		0, 0, 0, 1, 1, 0xff, 0xfe,
+		0, 0, 0, 0x20, 0x80, 0x7f, 0x55,
+		0xde, 0xad, 0xbe, 0xef, 0, 0, 0, 8,
+		0, 0, 0, 0, 0, 0, 0, 1,
+		0, 0, 0, 2, 'f', '1',
 	}
-}
-
-func TestRubatoPrecisionHandlesZeroPlaintext(t *testing.T) {
-	params := Rubato5Param2616
-	encryptor := NewRubato(GenerateSymKey(params), params).NewEncryptor()
-
-	precision, loss := encryptor.GetPrecisionAndLoss([]uint64{0, 0, 0, 0, 0, 0, 10}, []uint64{0, 0, 0, 0, 0, 0, 9})
-	if math.IsNaN(precision) || math.IsInf(precision, 0) {
-		t.Fatalf("precision should be finite, got %v", precision)
+	ciphertext, err := rubato.Enc(key, plaintext)
+	if err != nil {
+		t.Fatalf("enc: %v", err)
 	}
-	if math.IsNaN(loss) || math.IsInf(loss, 0) {
-		t.Fatalf("loss should be finite, got %v", loss)
+	decrypted, err := rubato.Dec(key, ciphertext)
+	if err != nil {
+		t.Fatalf("dec: %v", err)
+	}
+	if !bytes.Equal(decrypted, plaintext) {
+		t.Fatalf("decrypted bytes differ:\ngot  %x\nwant %x", decrypted, plaintext)
 	}
 }

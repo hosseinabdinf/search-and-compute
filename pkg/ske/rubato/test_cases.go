@@ -1,7 +1,7 @@
 package rubato
 
 import (
-	"github.com/hosseinabdinf/sherdal/ske"
+	"reveal-no-query/pkg/ske"
 )
 
 type TestCase int

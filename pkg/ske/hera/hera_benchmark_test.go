@@ -2,10 +2,10 @@ package hera
 
 import (
 	"crypto/rand"
+	"fmt"
+	"reveal-no-query/pkg/ske"
+	"reveal-no-query/utils"
 	"testing"
-
-	"github.com/hosseinabdinf/sherdal/ske"
-	"github.com/hosseinabdinf/sherdal/utils"
 )
 
 func BenchmarkHera(b *testing.B) {
@@ -19,47 +19,40 @@ func benchmarkHera(tc *TestContext, b *testing.B) {
 		b.Skip("skipping benchmark in short mode.")
 	}
 
-	logger := utils.NewLogger(utils.DEBUG)
-	logger.PrintFormatted("[BlockSize=%d | Modulus=%d | Rounds=%d]", tc.Params.GetBlockSize(), tc.Params.GetModulus(), tc.Params.GetRounds())
-	// generate symmetric key
-	var key ske.Key
-	b.Run("HERA/SymGenKey", func(b *testing.B) {
-		key = GenerateSymKey(tc.Params)
-	})
+	fmt.Printf("Hera [BlockSize=%d | Modulus=%d | Rounds=%d]",
+		tc.Params.GetBlockSize(), tc.Params.GetModulus(), tc.Params.GetRounds())
 
-	var heraCipher Hera
-	var encryptor Encryptor
-	var plaintext ske.Plaintext
-	//var decrypted ske.Plaintext
-	var ciphertext ske.Ciphertext
+	var hera *Hera
+	var key []byte
+	var ciphertext []byte
 
 	b.Run("HERA/NewHera", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			heraCipher = NewHera(key, tc.Params)
+			hera, _ = NewHera(tc.Params)
 		}
 	})
 
-	b.Run("HERA/NewEncryptor", func(b *testing.B) {
+	b.Run("HERA/Gen", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			encryptor = heraCipher.NewEncryptor()
+			key, _ = hera.Gen()
 		}
 	})
 
 	// generate random plaintext
-	plaintext = make(ske.Plaintext, tc.Params.GetBlockSize())
+	plaintext := make(ske.Plaintext, tc.Params.GetBlockSize())
 	for i := 0; i < tc.Params.GetBlockSize(); i++ {
 		plaintext[i] = utils.SampleZq(rand.Reader, tc.Params.GetModulus())
 	}
 
 	b.Run("HERA/Encrypt", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			ciphertext = encryptor.Encrypt(plaintext)
+			ciphertext, _ = hera.Enc(key, plaintext.ToBytes())
 		}
 	})
 
 	b.Run("HERA/Decrypt", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			_ = encryptor.Decrypt(ciphertext)
+			_, _ = hera.Dec(key, ciphertext)
 		}
 	})
 

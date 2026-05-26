@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"reveal-no-query/pkg/ske"
 	"strings"
-
-	"github.com/hosseinabdinf/sherdal/ske"
 
 	"github.com/tuneinsight/lattigo/v6/utils/sampling"
 )

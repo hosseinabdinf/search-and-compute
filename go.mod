@@ -2,9 +2,20 @@ module reveal-no-query
 
 go 1.26.0
 
-require gitlab.com/nisec/applied-crypto/ntlsse v0.0.0-20260422150947-ab66ead58013
+require (
+	github.com/google/go-cmp v0.7.0
+	github.com/stretchr/testify v1.11.1
+	// IMP: Do Not Update Lattigo version beyond 6.1.0
+	github.com/tuneinsight/lattigo/v6 v6.1.0
+	golang.org/x/crypto v0.52.0
+)
 
 require (
-	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f // indirect
-	google.golang.org/protobuf v1.36.11 // indirect
+	github.com/ALTree/bigfloat v0.2.0 // indirect
+	github.com/davecgh/go-spew v1.1.1 // indirect
+	github.com/kr/text v0.2.0 // indirect
+	github.com/pmezard/go-difflib v1.0.0 // indirect
+	golang.org/x/exp v0.0.0-20260508232706-74f9aab9d74a // indirect
+	golang.org/x/sys v0.45.0 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
