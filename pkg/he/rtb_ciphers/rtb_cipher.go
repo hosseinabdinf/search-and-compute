@@ -181,7 +181,11 @@ func XORNew(eval *bootstrapping.Evaluator, ct0, ct1 *rlwe.Ciphertext) *rlwe.Ciph
 
 // Boolean function FXOR using CKKS scheme
 func FXOR(eval *bootstrapping.Evaluator, ct0, ct1, ctOut *rlwe.Ciphertext) {
-	eval.Add(ct0, ct1, ctOut)
+	ct, err := eval.AddNew(ct0, ct1)
+	if err != nil {
+		panic(err)
+	}
+	ctOut = ct
 }
 
 // Boolean function FXORNew using CKKS scheme
@@ -219,7 +223,8 @@ func NOTNew(eval *bootstrapping.Evaluator, ct0 *rlwe.Ciphertext) (ctOut *rlwe.Ci
 
 func AND(eval *bootstrapping.Evaluator, ct0, ct1 *rlwe.Ciphertext, ctOut *rlwe.Ciphertext) {
 	// xy
-	eval.MulRelin(ct0, ct1, ctOut)
+	// eval.MulRelin(ct0, ct1, ctOut)
+	ctOut, _ = eval.MulRelinNew(ct0, ct1)
 	panicOnError(eval.Rescale(ctOut, ctOut), "rescale AND output")
 }
 

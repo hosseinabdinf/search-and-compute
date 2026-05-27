@@ -72,32 +72,37 @@ func (rtb *RtBCipher) encodeCiphertextBits(ciphertexts []uint8, numBlock, blockS
 	encodeContext := "encode " + label + " ciphertext"
 	encryptContext := "encrypt " + label + " ciphertext"
 	rtb.EncodedCT = make([]*rlwe.Ciphertext, blockSize)
-	if numBlock < rtb.params.MaxSlots() {
+	slotCount := rtb.params.MaxSlots()
+	if numBlock > slotCount {
+		panic("ciphertext blocks exceed available CKKS slots")
+	}
+	if numBlock < slotCount {
 		rtb.debugln("data is not full pack, fill with 0...")
 	}
-	encryptedData := make([]*BitSet, numBlock)
+
+	encryptedData := make([]*BitSet, slotCount)
 	for i := range encryptedData {
 		encryptedData[i] = NewBitSet(blockSize)
 	}
 
-	for i := range encryptedData {
-		if i < numBlock {
-			if allZeroIn {
-				encryptedData[i].Set(0)
-			} else {
-				for k := 0; k < blockSize && i*blockSize+k < numBlock*blockSize; k++ {
-					ind := i*blockSize + k
-					bit := (ciphertexts[ind/bitsPerByte] >> uint(ind%bitsPerByte)) & 1
-					encryptedData[i].bits[k] = uint8(bit)
-				}
-			}
-		} else {
+	for i := 0; i < numBlock; i++ {
+		if allZeroIn {
 			encryptedData[i].Set(0)
+		} else {
+			for k := 0; k < blockSize; k++ {
+				ind := i*blockSize + k
+				byteIndex := ind / bitsPerByte
+				if byteIndex >= len(ciphertexts) {
+					break
+				}
+				bit := (ciphertexts[byteIndex] >> uint(ind%bitsPerByte)) & 1
+				encryptedData[i].bits[k] = uint8(bit)
+			}
 		}
 	}
 	for i := 0; i < blockSize; i++ {
-		data := make([]float64, rtb.params.MaxSlots())
-		for j := 0; j < rtb.params.MaxSlots(); j++ {
+		data := make([]float64, slotCount)
+		for j := 0; j < slotCount; j++ {
 			data[j] = float64(encryptedData[j].bits[i])
 		}
 		pt := ckks.NewPlaintext(rtb.params, rtb.remainingLevel)

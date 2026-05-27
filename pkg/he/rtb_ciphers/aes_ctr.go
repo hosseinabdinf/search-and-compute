@@ -24,10 +24,10 @@ type AESCtr struct {
 
 func NewAESCtr(key_ []uint8, params_ ckks.Parameters, btpParams_ bootstrapping.Parameters, btpKey_ *bootstrapping.EvaluationKeys, encoder_ *ckks.Encoder, encryptor_ *rlwe.Encryptor, decryptor_ *rlwe.Decryptor, iv_ []byte) (*AESCtr, error) {
 	rtb, err := NewRtBCipher(key_, params_, btpParams_, btpKey_, encoder_, encryptor_, decryptor_)
-	rtb.SetDebug(true)
 	if err != nil {
 		return nil, err
 	}
+	rtb.SetDebug(true)
 	aes := &AESCtr{
 		RtBCipher: rtb,
 		blockSize: aesBlockSize,

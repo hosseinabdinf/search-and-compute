@@ -24,11 +24,11 @@ type RastaCTR struct {
 
 func NewRastaCTR(key_ []uint8, params_ ckks.Parameters, btpParams_ bootstrapping.Parameters, btpKey_ *bootstrapping.EvaluationKeys, encoder_ *ckks.Encoder, encryptor_ *rlwe.Encryptor, decryptor_ *rlwe.Decryptor, iv_ []byte) (*RastaCTR, error) {
 	rtb, err := NewRtBCipher(key_, params_, btpParams_, btpKey_, encoder_, encryptor_, decryptor_)
-	rtb.SetDebug(true)
 	round := rastaRounds
 	if err != nil {
 		return nil, err
 	}
+	rtb.SetDebug(true)
 	Matrices := make([][][]float64, round+1)
 	Vectors := make([][]float64, round+1)
 	for i := 0; i < round+1; i++ {
@@ -132,7 +132,21 @@ func (rasta *RastaCTR) EncodeCiphertext(ciphertexts []uint8, numBlock int) {
 }
 
 func (cipher *RastaCTR) bootstrapState(state []*rlwe.Ciphertext) {
-	cipher.bootstrapState(state)
+	iter := int(rastaBlockSize / 2)
+	parallelFor(iter, func(i int) {
+		evalCopy := cipher.Evaluator.ShallowCopy()
+		var err error
+		state[i], state[iter+i], err = evalCopy.BootstrapCmplxThenDivide(state[i], state[iter+i])
+		panicOnError(err, "bootstrap Rasta state pair")
+		if i == 0 {
+			cipher.DebugPrint(state[i], "BTS precise: ")
+		}
+	})
+
+	evalCopy := cipher.Evaluator.ShallowCopy()
+	var err error
+	state[rastaBlockSize-1], err = evalCopy.BootstrapReal(state[rastaBlockSize-1])
+	panicOnError(err, "bootstrap Rasta final state")
 }
 
 func (cipher *RastaCTR) RoundFunction(state []*rlwe.Ciphertext) {

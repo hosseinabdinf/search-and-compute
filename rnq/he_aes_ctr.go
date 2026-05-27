@@ -102,9 +102,12 @@ func serverHEAESCTRDecrypt(ctx *heAESCTRContext, symmetricKey, iv, skeCiphertext
 }
 
 func decodeHEBitCiphertexts(params ckks.Parameters, encoder *ckks.Encoder, decryptor *rlwe.Decryptor, bitCiphertexts []*rlwe.Ciphertext, plaintextLen int) ([]byte, error) {
+	return decodeHEBitCiphertextsWithBlockBytes(params, encoder, decryptor, bitCiphertexts, plaintextLen, 16)
+}
+
+func decodeHEBitCiphertextsWithBlockBytes(params ckks.Parameters, encoder *ckks.Encoder, decryptor *rlwe.Decryptor, bitCiphertexts []*rlwe.Ciphertext, plaintextLen, blockBytes int) ([]byte, error) {
 	out := make([]byte, plaintextLen)
-	slotsPerBlock := 16
-	numBlocks := int(math.Ceil(float64(plaintextLen) / float64(slotsPerBlock)))
+	numBlocks := int(math.Ceil(float64(plaintextLen) / float64(blockBytes)))
 
 	values := make([]float64, params.MaxSlots())
 	for bit := range bitCiphertexts {
@@ -112,7 +115,7 @@ func decodeHEBitCiphertexts(params ckks.Parameters, encoder *ckks.Encoder, decry
 			return nil, fmt.Errorf("decode plaintext bit %d: %w", bit, err)
 		}
 		for block := 0; block < numBlocks; block++ {
-			byteIndex := block*slotsPerBlock + bit/8
+			byteIndex := block*blockBytes + bit/8
 			if byteIndex >= plaintextLen {
 				continue
 			}
@@ -234,10 +237,14 @@ func byteAtBit(data []byte, bit int) byte {
 }
 
 func applyPublicCiphertextMask(aes *rtb_ciphers.AESCtr, keyStreamBit *rlwe.Ciphertext, ciphertext []byte, bit int) (*rlwe.Ciphertext, error) {
+	return applyPublicCiphertextMaskRTB(aes.Evaluator, keyStreamBit, ciphertext, bit, 16*8)
+}
+
+func applyPublicCiphertextMaskRTB(eval *bootstrapping.Evaluator, keyStreamBit *rlwe.Ciphertext, ciphertext []byte, bit, blockStrideBits int) (*rlwe.Ciphertext, error) {
 	multipliers := make([]float64, keyStreamBit.Slots())
 	addends := make([]float64, keyStreamBit.Slots())
 	for slot := range multipliers {
-		cipherBit := byteAtBit(ciphertext, slot*16*8+bit)
+		cipherBit := byteAtBit(ciphertext, slot*blockStrideBits+bit)
 		if cipherBit == 0 {
 			multipliers[slot] = 1
 			continue
@@ -246,19 +253,23 @@ func applyPublicCiphertextMask(aes *rtb_ciphers.AESCtr, keyStreamBit *rlwe.Ciphe
 		addends[slot] = 1
 	}
 
-	out, err := aes.Evaluator.MulNew(keyStreamBit, multipliers)
+	out, err := eval.MulNew(keyStreamBit, multipliers)
 	if err != nil {
 		return nil, fmt.Errorf("apply public ciphertext mask bit %d: %w", bit, err)
 	}
-	if err := aes.Evaluator.Rescale(out, out); err != nil {
+	if err := eval.Rescale(out, out); err != nil {
 		return nil, fmt.Errorf("rescale public ciphertext mask bit %d: %w", bit, err)
 	}
-	aes.Evaluator.Add(out, addends, out)
+	eval.Add(out, addends, out)
 	return out, nil
 }
 
 func padToAESBlocks(data []byte, blocks int) []byte {
-	out := make([]byte, blocks*16)
+	return padToBitBlocks(data, blocks, 128)
+}
+
+func padToBitBlocks(data []byte, blocks, blockBits int) []byte {
+	out := make([]byte, blocks*((blockBits+7)/8))
 	copy(out, data)
 	return out
 }
