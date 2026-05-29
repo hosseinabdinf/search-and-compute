@@ -34,5 +34,5 @@ go.work.sum
 ml/.venv
 .idea
 
-bench.log
+outlogs/
 pkg/ske/rubato/

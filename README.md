@@ -11,4 +11,4 @@
 
     go test ./rnq -run ^$ -bench '^BenchmarkNTL(Setup|Search|AddFile|DeleteFile|DecryptFile)/.*/Medium_10000$' -benchtime=1x -benchmem
 
-    go test ./rnq -run ^$ -bench '^BenchmarkNTL(Setup|Search|AddFile|DeleteFile|DecryptFile)/.*/Large_1000000$' -benchtime=1x -benchmem
+    go test ./rnq -run ^$ -bench '^BenchmarkNTL(Setup|Search|AddFile|DeleteFile|DecryptFile)/.*/Large_100000$' -benchtime=1x -benchmem

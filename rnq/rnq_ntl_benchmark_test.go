@@ -2,6 +2,7 @@ package rnq
 
 import (
 	"fmt"
+	"reveal-no-query/pkg/ske/pasta"
 	"runtime"
 	"testing"
 
@@ -33,7 +34,7 @@ type ntlBenchMetrics struct {
 var ntlBenchSizes = []ntlBenchSize{
 	{name: "Small_100", files: 100},
 	{name: "Medium_10000", files: 10_000},
-	{name: "Large_1000000", files: 1_000_000},
+	{name: "Large_100000", files: 100_000},
 }
 
 var ntlBenchSKEs = []ntlBenchSKE{
@@ -73,6 +74,17 @@ var ntlBenchSKEs = []ntlBenchSKE{
 			s, err := rasta.NewRasta(rasta.Rasta6Param351, nil)
 			if err != nil {
 				b.Fatalf("new Rasta: %v", err)
+			}
+			return s
+		},
+	},
+	{
+		name: "Pasta",
+		new: func(b *testing.B) ntl.SKE {
+			b.Helper()
+			s, err := pasta.NewPasta(pasta.Pasta4Param3215)
+			if err != nil {
+				b.Fatalf("new Pasta: %v", err)
 			}
 			return s
 		},

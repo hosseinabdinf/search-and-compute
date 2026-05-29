@@ -3,7 +3,7 @@ package rnq
 import (
 	"fmt"
 	"reveal-no-query/pkg/ntl"
-	"reveal-no-query/pkg/ske/rasta"
+	"reveal-no-query/pkg/ske/pasta"
 	"reveal-no-query/utils"
 )
 
@@ -20,15 +20,20 @@ func run() {
 	}
 
 	searchKeyword := "beta"
-	//skeParams := hera.Hera5Params2816
-	//ske, err := hera.NewHera(skeParams)
-	//utils.HandleError(err)
 
 	// ske, err := aes_ctr.NewAESCTR(nil)
 	// utils.HandleError(err)
 
-	iv := make([]byte, rasta.RastaIVSize)
-	ske, err := rasta.NewRasta(rasta.Rasta6Param351, iv)
+	//iv := make([]byte, rasta.RastaIVSize)
+	//ske, err := rasta.NewRasta(rasta.Rasta6Param351, iv)
+	//utils.HandleError(err)
+
+	//skeParams := hera.Hera5Params2816
+	//ske, err := hera.NewHera(skeParams)
+	//utils.HandleError(err)
+
+	pasta4Params := pasta.Pasta4Param3215
+	ske, err := pasta.NewPasta(pasta4Params)
 	utils.HandleError(err)
 
 	client, csp, err := ntl.SetupWithSKE(files, ske)

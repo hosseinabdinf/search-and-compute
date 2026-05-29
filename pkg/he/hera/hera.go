@@ -9,6 +9,7 @@ import (
 	symhera "reveal-no-query/pkg/ske/hera"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	"reveal-no-query/utils"
 )
 
 type Hera struct {
@@ -16,7 +17,7 @@ type Hera struct {
 	rt       *rtf.BGVRuntime
 	fv       *rtf.FVHeraEvaluator
 	key      []*rlwe.Ciphertext
-	clearKey []uint64
+	clearKey ske.Key
 }
 
 func NewHera(cfg Config) (*Hera, error) {
@@ -176,11 +177,19 @@ func (h *Hera) Transcipher(values []float64, nonces [][]byte) (*rtf.TranscipherR
 }
 
 func (h *Hera) plainKeystreamComponent(nonces [][]byte) []uint64 {
-	sym := symhera.NewHera(h.clearKey, h.config.SymmetricParams)
+	// sym := symhera.NewHera(h.clearKey, h.config.SymmetricParams)
+	// out := make([]uint64, len(nonces))
+	// for i, nonce := range nonces {
+	// 	out[i] = hera.KeyStream(nonce)[0]
+	// }
+	hera, err := symhera.NewHera(h.config.SymmetricParams)
+	utils.HandleError(err)
+	hera.ValidateKey(h.clearKey.ToBytes())
 	out := make([]uint64, len(nonces))
 	for i, nonce := range nonces {
-		out[i] = sym.KeyStream(nonce)[0]
+		out[i] = hera.KeyStream(h.clearKey, nonce)[0]
 	}
+
 	return out
 }
 
