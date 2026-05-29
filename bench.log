@@ -1,5 +1,0 @@
-goos: linux
-goarch: amd64
-pkg: reveal-no-query/rnq
-cpu: Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz
-BenchmarkNTLSetup/AES_GCM/Large_1000000-64         	       1	42294595242 ns/op	 547333376 c2s_B/op	  72000215 client_storage_B	         0 s2c_B/op	 547333376 server_storage_B	 619333591 total_storage_B	11179603376 B/op	105032847 allocs/op
