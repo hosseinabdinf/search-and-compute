@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/hosseinabdinf/sherdal/ske"
+	"reveal-no-query/pkg/ske"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )

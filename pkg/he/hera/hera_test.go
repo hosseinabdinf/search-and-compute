@@ -1,7 +1,7 @@
 package hera
 
 import (
-	rtf "reveal-no-query/pkg/he/rtf"
+	"reveal-no-query/pkg/he/rtf"
 	"testing"
 
 	symhera "reveal-no-query/pkg/ske/hera"

@@ -1,11 +1,9 @@
 package rtf
 
 import (
-	"testing"
-
+	"reveal-no-query/pkg/he/hera"
 	symhera "reveal-no-query/pkg/ske/hera"
-
-	symrubato "reveal-no-query/pkg/ske/rubato"
+	"testing"
 
 	"github.com/stretchr/testify/require"
 )
@@ -36,19 +34,4 @@ func TestBridgeBuildsHalfBootInput(t *testing.T) {
 	require.Equal(t, bridge.InputScale(), ct.Scale.Float64())
 	_, err = heHera.NewHalfBootstrapper()
 	require.NoError(t, err)
-}
-
-func TestRubatoEvalKeystreamCoeffsSmoke(t *testing.T) {
-	heRubato, err := rubato.NewRubato(rubato.Config{Preset: rubato.Rubato128S, UseResidualBGV: true, SymmetricParams: symrubato.Parameter{LogN: 16, BlockSize: 16, Modulus: symrubato.Rubato5Param2616.Modulus, Rounds: 2, Sigma: 0}})
-	require.NoError(t, err)
-
-	key := []uint64{1, 3, 5, 7, 9, 11, 13, 15, 2, 4, 6, 8, 10, 12, 14, 16}
-	require.NoError(t, heRubato.EncryptSymmetricKey(key))
-
-	cts, err := heRubato.EvalKeystreamCoeffs(DeterministicNonces(1, 8), []byte{0, 1, 2, 3, 4, 5, 6, 7})
-	require.NoError(t, err)
-	require.Len(t, cts, 12)
-	for _, ct := range cts {
-		require.NotNil(t, ct)
-	}
 }

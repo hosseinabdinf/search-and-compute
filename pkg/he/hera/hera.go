@@ -3,13 +3,14 @@ package hera
 import (
 	"fmt"
 
-	rtf "reveal-no-query/pkg/he/rtf"
+	"reveal-no-query/pkg/he/rtf"
 
 	"reveal-no-query/pkg/ske"
 	symhera "reveal-no-query/pkg/ske/hera"
 
-	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"reveal-no-query/utils"
+
+	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
 
 type Hera struct {
@@ -184,7 +185,8 @@ func (h *Hera) plainKeystreamComponent(nonces [][]byte) []uint64 {
 	// }
 	hera, err := symhera.NewHera(h.config.SymmetricParams)
 	utils.HandleError(err)
-	hera.ValidateKey(h.clearKey.ToBytes())
+	err = hera.ValidateKey(h.clearKey.ToBytes())
+	utils.HandleError(err)
 	out := make([]uint64, len(nonces))
 	for i, nonce := range nonces {
 		out[i] = hera.KeyStream(h.clearKey, nonce)[0]

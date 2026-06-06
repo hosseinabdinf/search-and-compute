@@ -2,8 +2,10 @@ package ntl
 
 import (
 	"fmt"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -152,6 +154,177 @@ func SetupWithSKE(files map[FileID]string, ske SKE) (*ClientState, *CSPState, er
 		}
 	}
 	return client, csp, nil
+}
+
+// SetupParallel initializes the SSE state with the default SKE and encrypts
+// independent setup values concurrently.
+func SetupParallel(files map[FileID]string, workers int) (*ClientState, *CSPState, error) {
+	return SetupWithSKEParallel(files, DefaultSKE(), workers)
+}
+
+// SetupWithSKEParallel initializes the SSE state with a caller-selected SKE and
+// encrypts independent Dict/file values concurrently. It preserves the same
+// deterministic file ordering and keyword positions as SetupWithSKE. The SKE
+// implementation must allow concurrent Enc calls with the same key.
+func SetupWithSKEParallel(files map[FileID]string, ske SKE, workers int) (*ClientState, *CSPState, error) {
+	client, err := NewClientStateWithSKE(ske)
+	if err != nil {
+		return nil, nil, err
+	}
+	csp := NewCSPState()
+
+	fileIDs := make([]string, 0, len(files))
+	for fileID := range files {
+		fileIDs = append(fileIDs, string(fileID))
+	}
+	sort.Strings(fileIDs)
+
+	jobs := make([]cryptJob, 0, len(fileIDs))
+	dictEntries := make([]setupPlannedDictEntry, 0, len(fileIDs))
+	cipherFiles := make([]setupPlannedFile, 0, len(fileIDs))
+	plannedAddresses := make(map[string]struct{})
+
+	for _, id := range fileIDs {
+		fileID := FileID(id)
+		if fileID == "" {
+			return nil, nil, fmt.Errorf("setup add %s: fileID must not be empty", fileID)
+		}
+		content := files[fileID]
+		unique := uniqueKeywordHashes(StringKeywords(ExtractKeywordsFromFile(content)))
+		newNoFiles := make(map[string]uint64, len(unique))
+
+		for _, keywordHash := range unique {
+			stateKey := keywordMapKey(keywordHash)
+			pos := client.NoFiles[stateKey] + 1
+			kw := keywordKey(client.Keys.KG, keywordHash, client.NoSearch[stateKey])
+			addr := addressFor(kw, pos)
+			addrKey := addressKey(addr)
+			if _, exists := plannedAddresses[addrKey]; exists {
+				return nil, nil, fmt.Errorf("setup add %s: dictionary address collision for %x", fileID, addr)
+			}
+			plannedAddresses[addrKey] = struct{}{}
+
+			jobID := len(jobs)
+			jobs = append(jobs, cryptJob{
+				id:    jobID,
+				input: encodeIndexValue(addr, fileID, pos),
+			})
+			dictEntries = append(dictEntries, setupPlannedDictEntry{
+				jobID:   jobID,
+				address: cloneBytes(addr),
+			})
+			newNoFiles[stateKey] = pos
+		}
+
+		jobID := len(jobs)
+		jobs = append(jobs, cryptJob{
+			id:    jobID,
+			input: encodeFileValue(fileID, []byte(content)),
+		})
+		cipherFiles = append(cipherFiles, setupPlannedFile{
+			jobID:  jobID,
+			fileID: fileID,
+		})
+
+		for stateKey, pos := range newNoFiles {
+			client.NoFiles[stateKey] = pos
+		}
+		delete(client.ToDelete, fileID)
+	}
+
+	results, err := encryptJobsParallel(client.SKE, client.Keys.KSKE, jobs, workers)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	for _, entry := range dictEntries {
+		csp.Dict[addressKey(entry.address)] = cloneBytes(results[entry.jobID])
+	}
+	for _, file := range cipherFiles {
+		csp.Ciphertexts[file.fileID] = cloneBytes(results[file.jobID])
+	}
+
+	return client, csp, nil
+}
+
+type cryptJob struct {
+	id    int
+	input []byte
+}
+
+type setupPlannedDictEntry struct {
+	jobID   int
+	address []byte
+}
+
+type setupPlannedFile struct {
+	jobID  int
+	fileID FileID
+}
+
+type cryptJobError struct {
+	jobID int
+	err   error
+}
+
+func encryptJobsParallel(ske SKE, key []byte, jobs []cryptJob, workers int) ([][]byte, error) {
+	return runCryptJobs(jobs, workers, func(input []byte) ([]byte, error) {
+		return ske.Enc(key, input)
+	})
+}
+
+func decryptJobsParallel(ske SKE, key []byte, jobs []cryptJob, workers int) ([][]byte, error) {
+	return runCryptJobs(jobs, workers, func(input []byte) ([]byte, error) {
+		return ske.Dec(key, input)
+	})
+}
+
+func runCryptJobs(jobs []cryptJob, workers int, run func([]byte) ([]byte, error)) ([][]byte, error) {
+	if workers <= 0 {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	if workers > len(jobs) {
+		workers = len(jobs)
+	}
+	results := make([][]byte, len(jobs))
+	if len(jobs) == 0 {
+		return results, nil
+	}
+
+	jobCh := make(chan cryptJob)
+	errCh := make(chan cryptJobError, 1)
+
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobCh {
+				out, err := run(job.input)
+				if err != nil {
+					select {
+					case errCh <- cryptJobError{jobID: job.id, err: err}:
+					default:
+					}
+					continue
+				}
+				results[job.id] = out
+			}
+		}()
+	}
+
+	for _, job := range jobs {
+		jobCh <- job
+	}
+	close(jobCh)
+	wg.Wait()
+
+	select {
+	case jobErr := <-errCh:
+		return nil, fmt.Errorf("crypt job %d: %w", jobErr.jobID, jobErr.err)
+	default:
+		return results, nil
+	}
 }
 
 // CanonicalizeKeyword converts a user keyword into the byte string used by the

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reveal-no-query/pkg/ske/pasta"
 	"runtime"
+	"sort"
 	"testing"
 
 	"reveal-no-query/pkg/ntl"
@@ -25,10 +26,12 @@ type ntlBenchSKE struct {
 }
 
 type ntlBenchMetrics struct {
-	clientStorage  int
-	serverStorage  int
-	clientToServer int
-	serverToClient int
+	clientStorage    int
+	serverStorage    int
+	clientToServer   int
+	serverToClient   int
+	filePlaintext    int
+	datasetPlaintext int
 }
 
 var ntlBenchSizes = []ntlBenchSize{
@@ -91,57 +94,116 @@ var ntlBenchSKEs = []ntlBenchSKE{
 	},
 }
 
-func BenchmarkNTLSetup(b *testing.B) {
+func BenchmarkNTLSetupParallel(b *testing.B) {
+	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
 				b.ReportAllocs()
 				files := makeDummyFiles(size.files)
-				metrics := setupMetrics(b, files, scheme)
+				metrics := setupParallelMetrics(b, files, scheme, workers)
 				runtime.GC()
 
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					client, csp, err := ntl.SetupWithSKE(files, scheme.new(b))
+					client, csp, err := ntl.SetupWithSKEParallel(files, scheme.new(b), workers)
 					if err != nil {
-						b.Fatalf("setup: %v", err)
+						b.Fatalf("parallel setup: %v", err)
 					}
 					runtime.KeepAlive(client)
 					runtime.KeepAlive(csp)
 				}
 				b.StopTimer()
 				reportBenchMetrics(b, metrics)
+				b.ReportMetric(float64(workers), "workers")
 			})
 		}
 	}
 }
 
-func BenchmarkNTLSearch(b *testing.B) {
+// func BenchmarkNTLSetup(b *testing.B) {
+// 	for _, scheme := range ntlBenchSKEs {
+// 		for _, size := range ntlBenchSizes {
+// 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
+// 				b.ReportAllocs()
+// 				files := makeDummyFiles(size.files)
+// 				metrics := setupMetrics(b, files, scheme)
+// 				runtime.GC()
+
+// 				b.ResetTimer()
+// 				for i := 0; i < b.N; i++ {
+// 					client, csp, err := ntl.SetupWithSKE(files, scheme.new(b))
+// 					if err != nil {
+// 						b.Fatalf("setup: %v", err)
+// 					}
+// 					runtime.KeepAlive(client)
+// 					runtime.KeepAlive(csp)
+// 				}
+// 				b.StopTimer()
+// 				reportBenchMetrics(b, metrics)
+// 			})
+// 		}
+// 	}
+// }
+
+func BenchmarkNTLSearchParallel(b *testing.B) {
+	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
 				b.ReportAllocs()
 				client, csp := setupBenchState(b, scheme, size.files)
 				metrics := storageMetrics(client, csp)
+				metrics.filePlaintext = len(dummyFileContent(1))
+				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
 				metrics.clientToServer, metrics.serverToClient = searchCommunicationBytes(b, client, csp)
 				runtime.GC()
 
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					result, err := ntl.Search(client, csp, ntl.Keyword(benchKeyword))
+					result, err := ntl.SearchParallel(client, csp, ntl.Keyword(benchKeyword), workers)
 					if err != nil {
-						b.Fatalf("search: %v", err)
+						b.Fatalf("parallel search: %v", err)
 					}
 					runtime.KeepAlive(result)
 				}
 				b.StopTimer()
 				reportBenchMetrics(b, metrics)
+				b.ReportMetric(float64(workers), "workers")
 			})
 		}
 	}
 }
 
-func BenchmarkNTLAddFile(b *testing.B) {
+// func BenchmarkNTLSearch(b *testing.B) {
+// 	for _, scheme := range ntlBenchSKEs {
+// 		for _, size := range ntlBenchSizes {
+// 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
+// 				b.ReportAllocs()
+// 				client, csp := setupBenchState(b, scheme, size.files)
+// 				metrics := storageMetrics(client, csp)
+// 				metrics.filePlaintext = len(dummyFileContent(1))
+// 				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+// 				metrics.clientToServer, metrics.serverToClient = searchCommunicationBytes(b, client, csp)
+// 				runtime.GC()
+
+// 				b.ResetTimer()
+// 				for i := 0; i < b.N; i++ {
+// 					result, err := ntl.Search(client, csp, ntl.Keyword(benchKeyword))
+// 					if err != nil {
+// 						b.Fatalf("search: %v", err)
+// 					}
+// 					runtime.KeepAlive(result)
+// 				}
+// 				b.StopTimer()
+// 				reportBenchMetrics(b, metrics)
+// 			})
+// 		}
+// 	}
+// }
+
+func BenchmarkNTLAddFileParallel(b *testing.B) {
+	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -150,21 +212,51 @@ func BenchmarkNTLAddFile(b *testing.B) {
 				content := dummyFileContent(size.files + 1)
 				fileIDs := makeAddFileIDs(size.files, b.N)
 				metrics := storageMetrics(client, csp)
-				metrics.clientToServer = addCommunicationBytes(b, client, fileIDs[0], content)
+				metrics.filePlaintext = len(content)
+				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+				metrics.clientToServer = addParallelCommunicationBytes(b, client, fileIDs[0], content, workers)
 				runtime.GC()
 
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					if err := ntl.AddFile(client, csp, fileIDs[i], content); err != nil {
-						b.Fatalf("add file: %v", err)
+					if err := ntl.AddFileParallel(client, csp, fileIDs[i], content, workers); err != nil {
+						b.Fatalf("parallel add file: %v", err)
 					}
 				}
 				b.StopTimer()
 				reportBenchMetrics(b, metrics)
+				b.ReportMetric(float64(workers), "workers")
 			})
 		}
 	}
 }
+
+// func BenchmarkNTLAddFile(b *testing.B) {
+// 	for _, scheme := range ntlBenchSKEs {
+// 		for _, size := range ntlBenchSizes {
+// 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
+// 				b.ReportAllocs()
+// 				client, csp := setupBenchState(b, scheme, size.files)
+// 				content := dummyFileContent(size.files + 1)
+// 				fileIDs := makeAddFileIDs(size.files, b.N)
+// 				metrics := storageMetrics(client, csp)
+// 				metrics.filePlaintext = len(content)
+// 				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+// 				metrics.clientToServer = addCommunicationBytes(b, client, fileIDs[0], content)
+// 				runtime.GC()
+
+// 				b.ResetTimer()
+// 				for i := 0; i < b.N; i++ {
+// 					if err := ntl.AddFile(client, csp, fileIDs[i], content); err != nil {
+// 						b.Fatalf("add file: %v", err)
+// 					}
+// 				}
+// 				b.StopTimer()
+// 				reportBenchMetrics(b, metrics)
+// 			})
+// 		}
+// 	}
+// }
 
 func BenchmarkNTLDeleteFile(b *testing.B) {
 	for _, scheme := range ntlBenchSKEs {
@@ -174,6 +266,8 @@ func BenchmarkNTLDeleteFile(b *testing.B) {
 				client, csp := setupBenchState(b, scheme, size.files)
 				fileIDs := makeExistingFileIDs(size.files, b.N)
 				metrics := storageMetrics(client, csp)
+				metrics.filePlaintext = len(dummyFileContent(1))
+				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
 				metrics.clientToServer = updateTokenBytes(ntl.CreateDeleteToken(fileIDs[0]))
 				runtime.GC()
 
@@ -202,6 +296,8 @@ func BenchmarkNTLDecryptFile(b *testing.B) {
 					b.Fatalf("missing ciphertext for %s", fileID)
 				}
 				metrics := storageMetrics(client, csp)
+				metrics.filePlaintext = len(dummyFileContent(1))
+				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
 				metrics.clientToServer = len(fileID)
 				metrics.serverToClient = len(fileID) + len(ciphertext)
 				runtime.GC()
@@ -238,6 +334,23 @@ func setupMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE)
 	}
 	metrics := storageMetrics(client, csp)
 	metrics.clientToServer = cspStorageBytes(csp)
+	metrics.filePlaintext = firstPlaintextFileBytes(files)
+	metrics.datasetPlaintext = plaintextDatasetBytes(files)
+	runtime.KeepAlive(client)
+	runtime.KeepAlive(csp)
+	return metrics
+}
+
+func setupParallelMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE, workers int) ntlBenchMetrics {
+	b.Helper()
+	client, csp, err := ntl.SetupWithSKEParallel(files, scheme.new(b), workers)
+	if err != nil {
+		b.Fatalf("parallel setup metrics: %v", err)
+	}
+	metrics := storageMetrics(client, csp)
+	metrics.clientToServer = cspStorageBytes(csp)
+	metrics.filePlaintext = firstPlaintextFileBytes(files)
+	metrics.datasetPlaintext = plaintextDatasetBytes(files)
 	runtime.KeepAlive(client)
 	runtime.KeepAlive(csp)
 	return metrics
@@ -257,6 +370,8 @@ func reportBenchMetrics(b *testing.B, metrics ntlBenchMetrics) {
 	b.ReportMetric(float64(metrics.clientStorage+metrics.serverStorage), "total_storage_B")
 	b.ReportMetric(float64(metrics.clientToServer), "c2s_B/op")
 	b.ReportMetric(float64(metrics.serverToClient), "s2c_B/op")
+	b.ReportMetric(float64(metrics.filePlaintext), "file_plaintext_B")
+	b.ReportMetric(float64(metrics.datasetPlaintext), "dataset_plaintext_B")
 }
 
 func searchCommunicationBytes(b *testing.B, client *ntl.ClientState, csp *ntl.CSPState) (int, int) {
@@ -293,6 +408,24 @@ func addCommunicationBytes(b *testing.B, client *ntl.ClientState, fileID ntl.Fil
 		b.Fatalf("create add token metrics: %v", err)
 	}
 	return updateTokenBytes(token)
+}
+
+func addParallelCommunicationBytes(b *testing.B, client *ntl.ClientState, fileID ntl.FileID, content string, workers int) int {
+	b.Helper()
+	noFiles := cloneUint64Map(client.NoFiles)
+	noSearch := cloneUint64Map(client.NoSearch)
+	toDelete := cloneBoolMap(client.ToDelete)
+	defer func() {
+		client.NoFiles = noFiles
+		client.NoSearch = noSearch
+		client.ToDelete = toDelete
+	}()
+
+	csp := ntl.NewCSPState()
+	if err := ntl.AddFileParallel(client, csp, fileID, content, workers); err != nil {
+		b.Fatalf("parallel add metrics: %v", err)
+	}
+	return len(ntl.OpAdd) + len(fileID) + cspStorageBytes(csp)
 }
 
 func clientStorageBytes(client *ntl.ClientState) int {
@@ -375,6 +508,34 @@ func cloneBoolMap(in map[ntl.FileID]bool) map[ntl.FileID]bool {
 		out[key] = value
 	}
 	return out
+}
+
+func firstPlaintextFileBytes(files map[ntl.FileID]string) int {
+	if len(files) == 0 {
+		return 0
+	}
+	fileIDs := make([]string, 0, len(files))
+	for fileID := range files {
+		fileIDs = append(fileIDs, string(fileID))
+	}
+	sort.Strings(fileIDs)
+	return len(files[ntl.FileID(fileIDs[0])])
+}
+
+func plaintextDatasetBytes(files map[ntl.FileID]string) int {
+	total := 0
+	for _, content := range files {
+		total += len(content)
+	}
+	return total
+}
+
+func dummyDatasetPlaintextBytes(count int) int {
+	total := 0
+	for i := 1; i <= count; i++ {
+		total += len(dummyFileContent(i))
+	}
+	return total
 }
 
 func makeDummyFiles(count int) map[ntl.FileID]string {

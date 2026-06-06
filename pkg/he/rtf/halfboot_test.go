@@ -1,11 +1,10 @@
 package rtf
 
 import (
+	"reveal-no-query/pkg/he/hera"
 	"testing"
 
-	symhera "github.com/hosseinabdinf/sherdal/ske/hera"
-
-	"github.com/hosseinabdinf/sherdal/hhe/hera"
+	symhera "reveal-no-query/pkg/ske/hera"
 
 	"github.com/stretchr/testify/require"
 )

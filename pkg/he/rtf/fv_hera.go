@@ -3,9 +3,9 @@ package rtf
 import (
 	"fmt"
 
-	symhera "github.com/hosseinabdinf/sherdal/ske/hera"
+	symhera "reveal-no-query/pkg/ske/hera"
 
-	"github.com/hosseinabdinf/sherdal/utils"
+	"reveal-no-query/utils"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"golang.org/x/crypto/sha3"

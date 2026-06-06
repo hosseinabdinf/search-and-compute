@@ -191,6 +191,97 @@ func (xorTestSKE) Dec(key []byte, ciphertext []byte) ([]byte, error) {
 	return out, nil
 }
 
+func TestSetupWithSKEParallelSearchDecrypt(t *testing.T) {
+	client, csp, err := SetupWithSKEParallel(map[FileID]string{
+		"f1": "alpha beta",
+		"f2": "alpha gamma",
+		"f3": "delta",
+		"f4": "alpha beta gamma",
+	}, xorTestSKE{}, 3)
+	if err != nil {
+		t.Fatalf("parallel setup with custom SKE: %v", err)
+	}
+	result, err := Search(client, csp, "alpha")
+	if err != nil {
+		t.Fatalf("search after parallel setup: %v", err)
+	}
+	if len(result.FileIDs) != 3 {
+		t.Fatalf("got %d alpha hits, want 3: %+v", len(result.FileIDs), result.FileIDs)
+	}
+	for _, id := range result.FileIDs {
+		pt, err := DecryptFile(client, id, result.Ciphertexts[id])
+		if err != nil {
+			t.Fatalf("decrypt %s after parallel setup: %v", id, err)
+		}
+		if len(pt) == 0 {
+			t.Fatalf("empty plaintext for %s", id)
+		}
+	}
+}
+
+func TestAddFileParallelSearchDecrypt(t *testing.T) {
+	client, csp, err := SetupWithSKE(map[FileID]string{
+		"f1": "alpha beta",
+	}, xorTestSKE{})
+	if err != nil {
+		t.Fatalf("setup with custom SKE: %v", err)
+	}
+	if err := AddFileParallel(client, csp, "f2", "alpha gamma", 2); err != nil {
+		t.Fatalf("parallel add: %v", err)
+	}
+	result, err := Search(client, csp, "alpha")
+	if err != nil {
+		t.Fatalf("search after parallel add: %v", err)
+	}
+	if len(result.FileIDs) != 2 {
+		t.Fatalf("got %d alpha hits, want 2: %+v", len(result.FileIDs), result.FileIDs)
+	}
+	pt, err := DecryptFile(client, "f2", result.Ciphertexts["f2"])
+	if err != nil {
+		t.Fatalf("decrypt f2 after parallel add: %v", err)
+	}
+	if string(pt) != "alpha gamma" {
+		t.Fatalf("bad plaintext after parallel add: %q", pt)
+	}
+}
+
+func TestSearchParallelCompactsAndDecrypts(t *testing.T) {
+	client, csp, err := SetupWithSKE(map[FileID]string{
+		"f1": "alpha beta",
+		"f2": "alpha gamma",
+		"f3": "alpha delta",
+	}, xorTestSKE{})
+	if err != nil {
+		t.Fatalf("setup with custom SKE: %v", err)
+	}
+	if err := DeleteFile(client, "f2"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	result, err := SearchParallel(client, csp, "alpha", 2)
+	if err != nil {
+		t.Fatalf("parallel search: %v", err)
+	}
+	if len(result.FileIDs) != 2 {
+		t.Fatalf("got %d alpha hits, want 2: %+v", len(result.FileIDs), result.FileIDs)
+	}
+	stateKey := KeywordStateKey("alpha")
+	if client.NoFiles[stateKey] != 2 {
+		t.Fatalf("NoFiles was not compacted: got %d", client.NoFiles[stateKey])
+	}
+	for _, id := range result.FileIDs {
+		if id == "f2" {
+			t.Fatalf("deleted file returned in parallel search: %+v", result.FileIDs)
+		}
+		pt, err := DecryptFile(client, id, result.Ciphertexts[id])
+		if err != nil {
+			t.Fatalf("decrypt %s after parallel search: %v", id, err)
+		}
+		if len(pt) == 0 {
+			t.Fatalf("empty plaintext for %s", id)
+		}
+	}
+}
+
 func TestCustomSKEWithOnlyGenEncDec(t *testing.T) {
 	client, csp, err := SetupWithSKE(map[FileID]string{
 		"f1": "alpha beta",

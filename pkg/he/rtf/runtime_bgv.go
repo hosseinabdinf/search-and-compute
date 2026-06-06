@@ -3,8 +3,6 @@ package rtf
 import (
 	"fmt"
 
-	"github.com/hosseinabdinf/sherdal/applications/configs"
-
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
 )
@@ -70,13 +68,13 @@ func DefaultBGVParametersLiteral(logN int, plainModulus uint64) (bgv.ParametersL
 
 	switch logN {
 	case 12:
-		literal = configs.BGVParamsN12QP109
+		literal = BGVParamsN12QP109
 	case 13:
-		literal = configs.BGVParamsN13QP218
+		literal = BGVParamsN13QP218
 	case 14:
-		literal = configs.BGVParamsN14QP438
+		literal = BGVParamsN14QP438
 	case 15:
-		literal = configs.BGVParamsN15QP880
+		literal = BGVParamsN15QP880
 	default:
 		return bgv.ParametersLiteral{}, fmt.Errorf("unsupported default BGV logN %d", logN)
 	}
