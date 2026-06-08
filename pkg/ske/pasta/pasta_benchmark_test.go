@@ -2,10 +2,9 @@ package pasta
 
 import (
 	"crypto/rand"
-	"fmt"
+	"reveal-no-query/pkg/ske"
 	"testing"
 
-	"reveal-no-query/pkg/ske"
 	"reveal-no-query/utils"
 )
 
@@ -25,40 +24,50 @@ func benchmarkPasta(tc *TestContext, b *testing.B) {
 	if testing.Short() {
 		b.Skip("skipping benchmark in short mode.")
 	}
+	logger := utils.NewLogger(utils.DEBUG)
+	logger.PrintFormatted("[Rounds=%d | Modulus=%d | KeySize=%d | BlockSize=%d]", tc.Params.Rounds, tc.Params.Modulus, tc.Params.KeySize, tc.Params.BlockSize)
 
-	fmt.Printf("PASTA [BlockSize=%d | Modulus=%d | Rounds=%d]",
-		tc.Params.GetBlockSize(), tc.Params.GetModulus(), tc.Params.GetRounds())
+	var encryptor Encryptor
+	var key ske.Key
+	var symPasta Pasta
+	var plaintext ske.Plaintext
+	var ciphertext ske.Ciphertext
 
-	var pasta *Pasta
-	var key []byte
-	var ciphertext []byte
+	// generate symmetric key
+	b.Run("PastaSymKeyGen", func(b *testing.B) {
+		key = GenerateSymKey(tc.Params)
+	})
 
-	b.Run("PASTA/NewPasta", func(b *testing.B) {
+	b.Run("Pasta/NewPasta", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			pasta, _ = NewPasta(tc.Params)
+			symPasta = NewPasta(key, tc.Params)
 		}
 	})
 
-	b.Run("PASTA/Gen", func(b *testing.B) {
+	b.Run("Pasta/NewEncryptor", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			key, _ = pasta.Gen()
+			encryptor = symPasta.NewEncryptor()
 		}
 	})
 
-	plaintext := make(ske.Plaintext, tc.Params.GetBlockSize())
-	for i := 0; i < tc.Params.GetBlockSize(); i++ {
+	numBlocks := 10
+	maxSlot := tc.Params.GetBlockSize() * numBlocks
+	// generate random plaintext
+	plaintext = make(ske.Plaintext, maxSlot)
+	for i := 0; i < maxSlot; i++ {
 		plaintext[i] = utils.SampleZq(rand.Reader, tc.Params.GetModulus())
 	}
 
-	b.Run("PASTA/Encrypt", func(b *testing.B) {
+	b.Run("Pasta/Encrypt", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			ciphertext, _ = pasta.Enc(key, plaintext.ToBytes())
+			ciphertext = encryptor.Encrypt(plaintext)
 		}
 	})
 
-	b.Run("PASTA/Decrypt", func(b *testing.B) {
+	b.Run("Pasta/Decrypt", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			_, _ = pasta.Dec(key, ciphertext)
+			encryptor.Decrypt(ciphertext)
 		}
 	})
+
 }

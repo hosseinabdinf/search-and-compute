@@ -11,136 +11,112 @@ import (
 	"golang.org/x/crypto/sha3"
 )
 
-type Rasta struct {
-	params Parameter
-	iv     []byte
+type Rasta interface {
+	NewEncryptor() Encryptor
+	KeyStream(nonce []byte, counter []byte) ske.Block
 }
 
-func NewRasta(params Parameter, iv []byte) (*Rasta, error) {
+type rasta struct {
+	params    Parameter
+	secretKey ske.Key
+}
+
+func newRasta(secretKey ske.Key, params Parameter) (*rasta, error) {
 	if params == (Parameter{}) {
 		return nil, errors.New("rasta: parameters are empty")
 	}
-	if params.BlockSize <= 0 {
+	if params.GetBlockSize() <= 0 {
 		return nil, errors.New("rasta: block size must be positive")
 	}
-	if params.KeySize != params.BlockSize {
+	if params.GetKeySize() != params.GetBlockSize() {
 		return nil, errors.New("rasta: key size must equal block size")
 	}
-	if params.Rounds <= 0 {
+	if params.GetRounds() <= 0 {
 		return nil, errors.New("rasta: rounds must be positive")
 	}
-
-	if len(iv) == 0 {
-		iv = defaultIV()
-	} else if len(iv) != RastaIVSize {
-		return nil, fmt.Errorf("rasta: invalid IV length: got %d, want %d", len(iv), RastaIVSize)
+	if len(secretKey) != params.GetKeySize() {
+		return nil, fmt.Errorf("rasta: invalid key length: got %d, want %d", len(secretKey), params.GetKeySize())
+	}
+	for i, v := range secretKey {
+		if v > 1 {
+			return nil, fmt.Errorf("rasta: invalid key bit at index %d: got %d", i, v)
+		}
 	}
 
-	return &Rasta{
-		params: params,
-		iv:     append([]byte(nil), iv...),
+	return &rasta{
+		params:    params,
+		secretKey: ske.CloneKey(secretKey),
 	}, nil
 }
 
-func (r Rasta) SchemeID() string {
-	return RastaSchemeID
+func GenerateSymKey(params Parameter) (key ske.Key) {
+	key = make(ske.Key, params.GetKeySize())
+	buf := make([]byte, (params.GetKeySize()+7)/8)
+	if _, err := io.ReadFull(rand.Reader, buf); err != nil {
+		panic(fmt.Errorf("rasta: generate key: %w", err))
+	}
+	for i := range key {
+		key[i] = uint64((buf[i/8] >> uint(i%8)) & 1)
+	}
+	return key
 }
 
-func (r Rasta) Gen() ([]byte, error) {
-	key := make([]byte, r.keyBytes())
-	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		return nil, fmt.Errorf("rasta: generate key: %w", err)
+func NewRasta(secretKey ske.Key, params Parameter) Rasta {
+	r, err := NewRastaChecked(secretKey, params)
+	if err != nil {
+		panic(err)
 	}
-	clearUnusedHighBits(key, r.params.KeySize)
-	return key, nil
+	return r
 }
 
-func (r Rasta) ValidateKey(key []byte) error {
-	if len(key) != r.keyBytes() {
-		return fmt.Errorf("rasta: invalid key length: got %d, want %d", len(key), r.keyBytes())
-	}
-	return nil
+func NewRastaChecked(secretKey ske.Key, params Parameter) (Rasta, error) {
+	return newRasta(secretKey, params)
 }
 
-func (r Rasta) Enc(key []byte, plaintext []byte) ([]byte, error) {
-	if err := r.ValidateKey(key); err != nil {
-		return nil, err
-	}
-	if len(plaintext) == 0 {
-		return nil, errors.New("rasta: empty plaintext")
-	}
-	return r.xorKeyStream(key, plaintext)
+func (r *rasta) NewEncryptor() Encryptor {
+	return &encryptor{rasta: r.runtime()}
 }
 
-func (r Rasta) Dec(key []byte, ciphertext []byte) ([]byte, error) {
-	if err := r.ValidateKey(key); err != nil {
-		return nil, err
+func (r *rasta) runtime() *rasta {
+	clone, err := newRasta(r.secretKey, r.params)
+	if err != nil {
+		panic(err)
 	}
-	if len(ciphertext) == 0 {
-		return nil, errors.New("rasta: empty ciphertext")
-	}
-	return r.xorKeyStream(key, ciphertext)
+	return clone
 }
 
-func (r Rasta) KeyStream(key []byte, nonce []byte, counter uint64) ([]byte, error) {
-	if err := r.ValidateKey(key); err != nil {
-		return nil, err
+func (r *rasta) KeyStream(nonce []byte, counter []byte) ske.Block {
+	if len(counter) == 0 {
+		counter = make([]byte, ske.NonceSize)
 	}
-	if len(nonce) != RastaIVSize {
-		return nil, fmt.Errorf("rasta: invalid nonce length: got %d, want %d", len(nonce), RastaIVSize)
+	if len(counter) != ske.NonceSize {
+		panic("rasta: invalid counter length")
 	}
-
-	state := bytesToBits(key, r.params.BlockSize)
-	shake := r.initShake(nonce, counter)
+	state := make(ske.Block, len(r.secretKey))
+	copy(state, r.secretKey)
+	shake := r.initShake(ske.NormalizeNonce(nonce), counter)
 	r.applyPermutation(state, shake)
-
-	keyBits := bytesToBits(key, r.params.BlockSize)
 	for i := range state {
-		state[i] = (state[i] + keyBits[i]) & 1
+		state[i] = (state[i] + r.secretKey[i]) & 1
 	}
-
-	out := bitsToBytes(state)
-	clearUnusedHighBits(out, r.params.BlockSize)
-	return out, nil
+	return state
 }
 
-func (r Rasta) xorKeyStream(key []byte, in []byte) ([]byte, error) {
-	out := make([]byte, len(in))
-	blockBytes := r.blockBytes()
-	numBlocks := ske.CeilDiv(len(in), blockBytes)
-
-	for block := 0; block < numBlocks; block++ {
-		counter := uint64(block + 1)
-		streamBlock, err := r.KeyStream(key, r.iv, counter)
-		if err != nil {
-			return nil, err
-		}
-
-		start := block * blockBytes
-		end := min(start+blockBytes, len(in))
-		for i := start; i < end; i++ {
-			out[i] = in[i] ^ streamBlock[i-start]
-		}
-	}
-
-	return out, nil
-}
-
-func (r Rasta) applyPermutation(state []uint8, shake sha3.ShakeHash) {
+func (r *rasta) applyPermutation(state ske.Block, shake sha3.ShakeHash) {
 	r.firstMatrix(state, shake)
-	for round := 1; round <= r.params.Rounds; round++ {
+	for round := 1; round <= r.params.GetRounds(); round++ {
 		r.roundFunction(state, shake)
 	}
 }
 
-func (r Rasta) roundFunction(state []uint8, shake sha3.ShakeHash) {
-	blockSize := r.params.BlockSize
-	stateCopy := make([]uint8, blockSize)
+func (r *rasta) roundFunction(state ske.Block, shake sha3.ShakeHash) {
+	blockSize := r.params.GetBlockSize()
+	stateCopy := make(ske.Block, blockSize)
 
 	for i := 0; i < blockSize; i++ {
 		xp1 := state[(i+1)%blockSize]
 		xp2 := state[(i+2)%blockSize]
-		stateCopy[i] = uint8(xp1*xp2) + xp2
+		stateCopy[i] = xp1*xp2 + xp2
 	}
 	for i := 0; i < blockSize; i++ {
 		state[i] += stateCopy[i]
@@ -149,81 +125,50 @@ func (r Rasta) roundFunction(state []uint8, shake sha3.ShakeHash) {
 	r.freeMixColumn(state, shake)
 }
 
-func (r Rasta) firstMatrix(state []uint8, shake sha3.ShakeHash) {
+func (r *rasta) firstMatrix(state ske.Block, shake sha3.ShakeHash) {
 	r.freeMixColumn(state, shake)
 }
 
-func (r Rasta) freeMixColumn(state []uint8, shake sha3.ShakeHash) {
+func (r *rasta) freeMixColumn(state ske.Block, shake sha3.ShakeHash) {
 	roundConstants := readBitVector(shake, len(state))
 
-	sum := uint64(0)
+	var sum uint64
 	for _, bit := range state {
-		sum += uint64(bit)
+		sum += bit
 	}
 	for i := range state {
-		state[i] += uint8(sum) + roundConstants[i]
+		state[i] += sum + roundConstants[i]
 	}
 	leastSignificantBit(state)
 }
 
-func readBitVector(shake sha3.ShakeHash, bitLen int) []uint8 {
+func readBitVector(shake sha3.ShakeHash, bitLen int) ske.Block {
 	buf := make([]byte, (bitLen+7)/8)
 	if _, err := io.ReadFull(shake, buf); err != nil {
 		panic(fmt.Errorf("rasta: read SHAKE output: %w", err))
 	}
-	return bytesToBits(buf, bitLen)
+	out := make(ske.Block, bitLen)
+	for i := 0; i < bitLen; i++ {
+		out[i] = uint64((buf[i/8] >> uint(i%8)) & 1)
+	}
+	return out
 }
 
-func leastSignificantBit(state []uint8) {
+func leastSignificantBit(state ske.Block) {
 	for i := range state {
 		state[i] &= 1
 	}
 }
 
-func (r Rasta) initShake(nonce []byte, counter uint64) sha3.ShakeHash {
+func (r *rasta) initShake(nonce []byte, counter []byte) sha3.ShakeHash {
 	shake := sha3.NewShake256()
 	_, _ = shake.Write(nonce)
-
-	var counterBuf [8]byte
-	binary.BigEndian.PutUint64(counterBuf[:], counter)
-	_, _ = shake.Write(counterBuf[:])
+	_, _ = shake.Write(counter)
 	return shake
 }
 
-func (r Rasta) keyBytes() int {
-	return (r.params.KeySize + 7) / 8
-}
-
-func (r Rasta) blockBytes() int {
-	return (r.params.BlockSize + 7) / 8
-}
-
-func bytesToBits(data []byte, bitLen int) []uint8 {
-	bits := make([]uint8, bitLen)
-	for i := 0; i < bitLen; i++ {
-		bits[i] = (data[i/8] >> uint(i%8)) & 1
-	}
-	return bits
-}
-
-func bitsToBytes(bits []uint8) []byte {
-	out := make([]byte, (len(bits)+7)/8)
-	for i, bit := range bits {
-		out[i/8] |= (bit & 1) << uint(i%8)
-	}
-	return out
-}
-
-func clearUnusedHighBits(data []byte, bitLen int) {
-	if len(data) == 0 || bitLen%8 == 0 {
-		return
-	}
-	mask := byte((1 << uint(bitLen%8)) - 1)
-	data[len(data)-1] &= mask
-}
-
-func defaultIV() []byte {
-	iv := make([]byte, RastaIVSize)
-	copy(iv, ske.DefaultNonce())
-	return iv
+func counterBytes(counter uint64) []byte {
+	var out [8]byte
+	binary.BigEndian.PutUint64(out[:], counter)
+	return out[:]
 }

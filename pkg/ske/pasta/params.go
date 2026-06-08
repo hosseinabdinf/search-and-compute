@@ -9,12 +9,12 @@ type Parameter struct {
 	Modulus   uint64
 }
 
-// GetKeySize returns the secret key size in field elements
+// GetKeySize returns the secret key size in bits
 func (params Parameter) GetKeySize() int {
 	return params.KeySize
 }
 
-// GetBlockSize returns the plaintext block size in field elements
+// GetBlockSize returns the plaintext size in bits
 func (params Parameter) GetBlockSize() int {
 	return params.BlockSize
 }

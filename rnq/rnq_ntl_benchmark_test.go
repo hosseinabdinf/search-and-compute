@@ -2,15 +2,18 @@ package rnq
 
 import (
 	"fmt"
+	"reveal-no-query/pkg/ske/hera"
 	"reveal-no-query/pkg/ske/pasta"
+	"reveal-no-query/pkg/ske/pasta2"
+	"reveal-no-query/pkg/ske/rasta"
+	"reveal-no-query/pkg/ske/rubato"
 	"runtime"
 	"sort"
 	"testing"
 
 	"reveal-no-query/pkg/ntl"
+	"reveal-no-query/pkg/ske/adapters"
 	"reveal-no-query/pkg/ske/aes_ctr"
-	"reveal-no-query/pkg/ske/hera"
-	"reveal-no-query/pkg/ske/rasta"
 )
 
 const benchKeyword = "common"
@@ -25,29 +28,20 @@ type ntlBenchSKE struct {
 	new  func(*testing.B) ntl.SKE
 }
 
-type ntlBenchMetrics struct {
-	clientStorage    int
-	serverStorage    int
-	clientToServer   int
-	serverToClient   int
-	filePlaintext    int
-	datasetPlaintext int
-}
-
 var ntlBenchSizes = []ntlBenchSize{
 	{name: "Small_100", files: 100},
-	{name: "Medium_10000", files: 10_000},
-	{name: "Large_100000", files: 100_000},
+	{name: "Medium_1000", files: 1000},
+	{name: "Large_10000", files: 10_000},
 }
 
 var ntlBenchSKEs = []ntlBenchSKE{
-	{
-		name: "AES_GCM",
-		new: func(b *testing.B) ntl.SKE {
-			b.Helper()
-			return ntl.DefaultSKE()
-		},
-	},
+	//{
+	//	name: "AES_GCM",
+	//	new: func(b *testing.B) ntl.SKE {
+	//		b.Helper()
+	//		return ntl.DefaultSKE()
+	//	},
+	//},
 	{
 		name: "AES_CTR",
 		new: func(b *testing.B) ntl.SKE {
@@ -60,41 +54,46 @@ var ntlBenchSKEs = []ntlBenchSKE{
 		},
 	},
 	{
-		name: "Hera",
+		name: "Rasta_RTF_Adapter",
 		new: func(b *testing.B) ntl.SKE {
 			b.Helper()
-			s, err := hera.NewHera(hera.Hera5Params2816)
-			if err != nil {
-				b.Fatalf("new Hera: %v", err)
-			}
-			return s
+			return adapters.NewRTFRastaSKE(rasta.Rasta6Param351)
 		},
 	},
 	{
-		name: "Rasta",
+		name: "Pasta_RTF_Adapter",
 		new: func(b *testing.B) ntl.SKE {
 			b.Helper()
-			s, err := rasta.NewRasta(rasta.Rasta6Param351, nil)
-			if err != nil {
-				b.Fatalf("new Rasta: %v", err)
-			}
-			return s
+			return adapters.NewRTFPastaSKE(pasta.Pasta4Param1614)
 		},
 	},
 	{
-		name: "Pasta",
+		name: "Pasta2_RTF_Adapter",
 		new: func(b *testing.B) ntl.SKE {
 			b.Helper()
-			s, err := pasta.NewPasta(pasta.Pasta4Param3215)
-			if err != nil {
-				b.Fatalf("new Pasta: %v", err)
-			}
-			return s
+			return adapters.NewRTFPasta2SKE(pasta2.Pasta4Param1614)
+		},
+	},
+	{
+		name: "Hera_RTF_Adapter",
+		new: func(b *testing.B) ntl.SKE {
+			b.Helper()
+			return adapters.NewRTFHeraSKE(hera.Hera5Params2816)
+		},
+	},
+	{
+		name: "Rubato_RTF_Adapter",
+		new: func(b *testing.B) ntl.SKE {
+			b.Helper()
+			params := rubato.Rubato2Param2516
+			params.Sigma = 0
+			return adapters.NewRTFRubatoSKE(params)
 		},
 	},
 }
 
 func BenchmarkNTLSetupParallel(b *testing.B) {
+	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
@@ -104,6 +103,8 @@ func BenchmarkNTLSetupParallel(b *testing.B) {
 				metrics := setupParallelMetrics(b, files, scheme, workers)
 				runtime.GC()
 
+				var memStart, memEnd runtime.MemStats
+				runtime.ReadMemStats(&memStart)
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					client, csp, err := ntl.SetupWithSKEParallel(files, scheme.new(b), workers)
@@ -114,11 +115,24 @@ func BenchmarkNTLSetupParallel(b *testing.B) {
 					runtime.KeepAlive(csp)
 				}
 				b.StopTimer()
+				runtime.ReadMemStats(&memEnd)
 				reportBenchMetrics(b, metrics)
 				b.ReportMetric(float64(workers), "workers")
+
+				nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
+				bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
+				latexCollector.Add(CollectResult(b, "Setup Parallel", scheme.name, size.name, metrics, nsPerOp, bytesOp))
 			})
 		}
 	}
+	latexCollector.PrintLaTeX(b, LaTeXConfig{
+		Columns:    CompactColumns(),
+		ByteUnit:   UnitKB,
+		LogBase:    LogBaseNone,
+		Caption:    "Setup Parallel Benchmark Results",
+		Label:      "tab:ntl-setup-parallel",
+		OutputPath: "bench_tables/ntl_setup_parallel.tex",
+	})
 }
 
 // func BenchmarkNTLSetup(b *testing.B) {
@@ -147,6 +161,7 @@ func BenchmarkNTLSetupParallel(b *testing.B) {
 // }
 
 func BenchmarkNTLSearchParallel(b *testing.B) {
+	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
@@ -154,11 +169,13 @@ func BenchmarkNTLSearchParallel(b *testing.B) {
 				b.ReportAllocs()
 				client, csp := setupBenchState(b, scheme, size.files)
 				metrics := storageMetrics(client, csp)
-				metrics.filePlaintext = len(dummyFileContent(1))
-				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
-				metrics.clientToServer, metrics.serverToClient = searchCommunicationBytes(b, client, csp)
+				metrics.FilePlaintext = len(dummyFileContent(1))
+				metrics.DatasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+				metrics.ClientToServer, metrics.ServerToClient = searchCommunicationBytes(b, client, csp)
 				runtime.GC()
 
+				var memStart, memEnd runtime.MemStats
+				runtime.ReadMemStats(&memStart)
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					result, err := ntl.SearchParallel(client, csp, ntl.Keyword(benchKeyword), workers)
@@ -168,11 +185,24 @@ func BenchmarkNTLSearchParallel(b *testing.B) {
 					runtime.KeepAlive(result)
 				}
 				b.StopTimer()
+				runtime.ReadMemStats(&memEnd)
 				reportBenchMetrics(b, metrics)
 				b.ReportMetric(float64(workers), "workers")
+
+				nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
+				bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
+				latexCollector.Add(CollectResult(b, "Search Parallel", scheme.name, size.name, metrics, nsPerOp, bytesOp))
 			})
 		}
 	}
+	latexCollector.PrintLaTeX(b, LaTeXConfig{
+		Columns:    CompactColumns(),
+		ByteUnit:   UnitKB,
+		LogBase:    LogBaseNone,
+		Caption:    "Search Parallel Benchmark Results",
+		Label:      "tab:ntl-search-parallel",
+		OutputPath: "bench_tables/ntl_search_parallel.tex",
+	})
 }
 
 // func BenchmarkNTLSearch(b *testing.B) {
@@ -203,6 +233,7 @@ func BenchmarkNTLSearchParallel(b *testing.B) {
 // }
 
 func BenchmarkNTLAddFileParallel(b *testing.B) {
+	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
@@ -212,11 +243,13 @@ func BenchmarkNTLAddFileParallel(b *testing.B) {
 				content := dummyFileContent(size.files + 1)
 				fileIDs := makeAddFileIDs(size.files, b.N)
 				metrics := storageMetrics(client, csp)
-				metrics.filePlaintext = len(content)
-				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
-				metrics.clientToServer = addParallelCommunicationBytes(b, client, fileIDs[0], content, workers)
+				metrics.FilePlaintext = len(content)
+				metrics.DatasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+				metrics.ClientToServer = addParallelCommunicationBytes(b, client, fileIDs[0], content, workers)
 				runtime.GC()
 
+				var memStart, memEnd runtime.MemStats
+				runtime.ReadMemStats(&memStart)
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					if err := ntl.AddFileParallel(client, csp, fileIDs[i], content, workers); err != nil {
@@ -224,11 +257,24 @@ func BenchmarkNTLAddFileParallel(b *testing.B) {
 					}
 				}
 				b.StopTimer()
+				runtime.ReadMemStats(&memEnd)
 				reportBenchMetrics(b, metrics)
 				b.ReportMetric(float64(workers), "workers")
+
+				nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
+				bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
+				latexCollector.Add(CollectResult(b, "Add File Parallel", scheme.name, size.name, metrics, nsPerOp, bytesOp))
 			})
 		}
 	}
+	latexCollector.PrintLaTeX(b, LaTeXConfig{
+		Columns:    CompactColumns(),
+		ByteUnit:   UnitKB,
+		LogBase:    LogBaseNone,
+		Caption:    "Add File Parallel Benchmark Results",
+		Label:      "tab:ntl-addfile-parallel",
+		OutputPath: "bench_tables/ntl_addfile_parallel.tex",
+	})
 }
 
 // func BenchmarkNTLAddFile(b *testing.B) {
@@ -259,6 +305,7 @@ func BenchmarkNTLAddFileParallel(b *testing.B) {
 // }
 
 func BenchmarkNTLDeleteFile(b *testing.B) {
+	var latexCollector BenchResultCollector
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -266,11 +313,13 @@ func BenchmarkNTLDeleteFile(b *testing.B) {
 				client, csp := setupBenchState(b, scheme, size.files)
 				fileIDs := makeExistingFileIDs(size.files, b.N)
 				metrics := storageMetrics(client, csp)
-				metrics.filePlaintext = len(dummyFileContent(1))
-				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
-				metrics.clientToServer = updateTokenBytes(ntl.CreateDeleteToken(fileIDs[0]))
+				metrics.FilePlaintext = len(dummyFileContent(1))
+				metrics.DatasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+				metrics.ClientToServer = updateTokenBytes(ntl.CreateDeleteToken(fileIDs[0]))
 				runtime.GC()
 
+				var memStart, memEnd runtime.MemStats
+				runtime.ReadMemStats(&memStart)
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					if err := ntl.DeleteFile(client, fileIDs[i]); err != nil {
@@ -278,13 +327,27 @@ func BenchmarkNTLDeleteFile(b *testing.B) {
 					}
 				}
 				b.StopTimer()
+				runtime.ReadMemStats(&memEnd)
 				reportBenchMetrics(b, metrics)
+
+				nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
+				bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
+				latexCollector.Add(CollectResult(b, "Delete File", scheme.name, size.name, metrics, nsPerOp, bytesOp))
 			})
 		}
 	}
+	latexCollector.PrintLaTeX(b, LaTeXConfig{
+		Columns:    CompactColumns(),
+		ByteUnit:   UnitKB,
+		LogBase:    LogBaseNone,
+		Caption:    "Delete File Benchmark Results",
+		Label:      "tab:ntl-deletefile",
+		OutputPath: "bench_tables/ntl_deletefile.tex",
+	})
 }
 
 func BenchmarkNTLDecryptFile(b *testing.B) {
+	var latexCollector BenchResultCollector
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -296,12 +359,14 @@ func BenchmarkNTLDecryptFile(b *testing.B) {
 					b.Fatalf("missing ciphertext for %s", fileID)
 				}
 				metrics := storageMetrics(client, csp)
-				metrics.filePlaintext = len(dummyFileContent(1))
-				metrics.datasetPlaintext = dummyDatasetPlaintextBytes(size.files)
-				metrics.clientToServer = len(fileID)
-				metrics.serverToClient = len(fileID) + len(ciphertext)
+				metrics.FilePlaintext = len(dummyFileContent(1))
+				metrics.DatasetPlaintext = dummyDatasetPlaintextBytes(size.files)
+				metrics.ClientToServer = len(fileID)
+				metrics.ServerToClient = len(fileID) + len(ciphertext)
 				runtime.GC()
 
+				var memStart, memEnd runtime.MemStats
+				runtime.ReadMemStats(&memStart)
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					plaintext, err := ntl.DecryptFile(client, fileID, ciphertext)
@@ -311,10 +376,23 @@ func BenchmarkNTLDecryptFile(b *testing.B) {
 					runtime.KeepAlive(plaintext)
 				}
 				b.StopTimer()
+				runtime.ReadMemStats(&memEnd)
 				reportBenchMetrics(b, metrics)
+
+				nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
+				bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
+				latexCollector.Add(CollectResult(b, "Decrypt File", scheme.name, size.name, metrics, nsPerOp, bytesOp))
 			})
 		}
 	}
+	latexCollector.PrintLaTeX(b, LaTeXConfig{
+		Columns:    CompactColumns(),
+		ByteUnit:   UnitKB,
+		LogBase:    LogBaseNone,
+		Caption:    "Decrypt File Benchmark Results",
+		Label:      "tab:ntl-decryptfile",
+		OutputPath: "bench_tables/ntl_decryptfile.tex",
+	})
 }
 
 func setupBenchState(b *testing.B, scheme ntlBenchSKE, files int) (*ntl.ClientState, *ntl.CSPState) {
@@ -326,52 +404,62 @@ func setupBenchState(b *testing.B, scheme ntlBenchSKE, files int) (*ntl.ClientSt
 	return client, csp
 }
 
-func setupMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE) ntlBenchMetrics {
+func setupBenchStateParallel(b *testing.B, scheme ntlBenchSKE, files int) (*ntl.ClientState, *ntl.CSPState) {
+	b.Helper()
+	workers := runtime.GOMAXPROCS(0)
+	client, csp, err := ntl.SetupWithSKEParallel(makeDummyFiles(files), scheme.new(b), workers)
+	if err != nil {
+		b.Fatalf("setup %s/%d: %v", scheme.name, files, err)
+	}
+	return client, csp
+}
+
+func setupMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE) NtlBenchMetrics {
 	b.Helper()
 	client, csp, err := ntl.SetupWithSKE(files, scheme.new(b))
 	if err != nil {
 		b.Fatalf("setup metrics: %v", err)
 	}
 	metrics := storageMetrics(client, csp)
-	metrics.clientToServer = cspStorageBytes(csp)
-	metrics.filePlaintext = firstPlaintextFileBytes(files)
-	metrics.datasetPlaintext = plaintextDatasetBytes(files)
+	metrics.ClientToServer = cspStorageBytes(csp)
+	metrics.FilePlaintext = firstPlaintextFileBytes(files)
+	metrics.DatasetPlaintext = plaintextDatasetBytes(files)
 	runtime.KeepAlive(client)
 	runtime.KeepAlive(csp)
 	return metrics
 }
 
-func setupParallelMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE, workers int) ntlBenchMetrics {
+func setupParallelMetrics(b *testing.B, files map[ntl.FileID]string, scheme ntlBenchSKE, workers int) NtlBenchMetrics {
 	b.Helper()
 	client, csp, err := ntl.SetupWithSKEParallel(files, scheme.new(b), workers)
 	if err != nil {
 		b.Fatalf("parallel setup metrics: %v", err)
 	}
 	metrics := storageMetrics(client, csp)
-	metrics.clientToServer = cspStorageBytes(csp)
-	metrics.filePlaintext = firstPlaintextFileBytes(files)
-	metrics.datasetPlaintext = plaintextDatasetBytes(files)
+	metrics.ClientToServer = cspStorageBytes(csp)
+	metrics.FilePlaintext = firstPlaintextFileBytes(files)
+	metrics.DatasetPlaintext = plaintextDatasetBytes(files)
 	runtime.KeepAlive(client)
 	runtime.KeepAlive(csp)
 	return metrics
 }
 
-func storageMetrics(client *ntl.ClientState, csp *ntl.CSPState) ntlBenchMetrics {
-	return ntlBenchMetrics{
-		clientStorage: clientStorageBytes(client),
-		serverStorage: cspStorageBytes(csp),
+func storageMetrics(client *ntl.ClientState, csp *ntl.CSPState) NtlBenchMetrics {
+	return NtlBenchMetrics{
+		ClientStorage: clientStorageBytes(client),
+		ServerStorage: cspStorageBytes(csp),
 	}
 }
 
-func reportBenchMetrics(b *testing.B, metrics ntlBenchMetrics) {
+func reportBenchMetrics(b *testing.B, metrics NtlBenchMetrics) {
 	b.Helper()
-	b.ReportMetric(float64(metrics.clientStorage), "client_storage_B")
-	b.ReportMetric(float64(metrics.serverStorage), "server_storage_B")
-	b.ReportMetric(float64(metrics.clientStorage+metrics.serverStorage), "total_storage_B")
-	b.ReportMetric(float64(metrics.clientToServer), "c2s_B/op")
-	b.ReportMetric(float64(metrics.serverToClient), "s2c_B/op")
-	b.ReportMetric(float64(metrics.filePlaintext), "file_plaintext_B")
-	b.ReportMetric(float64(metrics.datasetPlaintext), "dataset_plaintext_B")
+	b.ReportMetric(float64(metrics.ClientStorage), "client_storage_B")
+	b.ReportMetric(float64(metrics.ServerStorage), "server_storage_B")
+	b.ReportMetric(float64(metrics.ClientStorage+metrics.ServerStorage), "total_storage_B")
+	b.ReportMetric(float64(metrics.ClientToServer), "c2s_B/op")
+	b.ReportMetric(float64(metrics.ServerToClient), "s2c_B/op")
+	b.ReportMetric(float64(metrics.FilePlaintext), "file_plaintext_B")
+	b.ReportMetric(float64(metrics.DatasetPlaintext), "dataset_plaintext_B")
 }
 
 func searchCommunicationBytes(b *testing.B, client *ntl.ClientState, csp *ntl.CSPState) (int, int) {

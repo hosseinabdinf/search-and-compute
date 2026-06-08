@@ -3,6 +3,7 @@ package rnq
 import (
 	"fmt"
 	"reveal-no-query/pkg/ntl"
+	"reveal-no-query/pkg/ske/adapters"
 	"reveal-no-query/pkg/ske/pasta"
 	"reveal-no-query/utils"
 )
@@ -33,8 +34,7 @@ func run() {
 	//utils.HandleError(err)
 
 	pasta4Params := pasta.Pasta4Param3215
-	ske, err := pasta.NewPasta(pasta4Params)
-	utils.HandleError(err)
+	ske := adapters.NewRTFPastaSKE(pasta4Params)
 
 	client, csp, err := ntl.SetupWithSKE(files, ske)
 	//client, csp, err := ntl.Setup(files)

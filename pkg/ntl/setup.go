@@ -2,10 +2,10 @@ package ntl
 
 import (
 	"fmt"
+	"reveal-no-query/pkg"
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"unicode"
 )
 
@@ -283,48 +283,23 @@ func runCryptJobs(jobs []cryptJob, workers int, run func([]byte) ([]byte, error)
 	if workers <= 0 {
 		workers = runtime.GOMAXPROCS(0)
 	}
-	if workers > len(jobs) {
-		workers = len(jobs)
-	}
 	results := make([][]byte, len(jobs))
 	if len(jobs) == 0 {
 		return results, nil
 	}
 
-	jobCh := make(chan cryptJob)
-	errCh := make(chan cryptJobError, 1)
-
-	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for job := range jobCh {
-				out, err := run(job.input)
-				if err != nil {
-					select {
-					case errCh <- cryptJobError{jobID: job.id, err: err}:
-					default:
-					}
-					continue
-				}
-				results[job.id] = out
-			}
-		}()
+	err := pkg.ParallelDo(len(jobs), workers, nil, func(i int) error {
+		out, err := run(jobs[i].input)
+		if err != nil {
+			return err
+		}
+		results[jobs[i].id] = out
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-
-	for _, job := range jobs {
-		jobCh <- job
-	}
-	close(jobCh)
-	wg.Wait()
-
-	select {
-	case jobErr := <-errCh:
-		return nil, fmt.Errorf("crypt job %d: %w", jobErr.jobID, jobErr.err)
-	default:
-		return results, nil
-	}
+	return results, nil
 }
 
 // CanonicalizeKeyword converts a user keyword into the byte string used by the

@@ -1,9 +1,6 @@
 package rasta
 
-const (
-	RastaSchemeID = "Rasta"
-	RastaIVSize   = 8
-)
+const RastaSchemeID = "Rasta"
 
 type Parameter struct {
 	BlockSize int
@@ -23,8 +20,12 @@ func (params Parameter) GetRounds() int {
 	return params.Rounds
 }
 
+func (params Parameter) GetModulus() uint64 {
+	return 2
+}
+
 var (
-	// Rasta6Param351 matches the parameter sizes used by pkg/he/rtb_ciphers/rasta_ctr.go.
+	// Rasta6Param351 matches the parameter sizes used by pkg/hhe/rtb_ciphers/rasta_ctr.go.
 	Rasta6Param351 = Parameter{
 		BlockSize: 351,
 		KeySize:   351,
