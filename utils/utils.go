@@ -15,6 +15,14 @@ func RandUint64() uint64 {
 	return binary.BigEndian.Uint64(b)
 }
 
+func GenerateDummyUint64(count int, max int) []uint64 {
+	data := make([]uint64, count)
+	for i := range data {
+		data[i] = uint64(i % max)
+	}
+	return data
+}
+
 // RandFloat64 returns a random float between min and max
 func RandFloat64(min, max float64) float64 {
 	b := []byte{0, 0, 0, 0, 0, 0, 0, 0}

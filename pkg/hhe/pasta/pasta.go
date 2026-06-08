@@ -101,6 +101,10 @@ func (p *Pasta) Decrypt(ciphertexts []*rlwe.Ciphertext, plainSize int) ([]uint64
 	return p.DecryptTransciphered(ciphertexts, plainSize)
 }
 
+func (p *Pasta) KeyEncrypted() []*rlwe.Ciphertext {
+	return p.key
+}
+
 func (p *Pasta) Runtime() *rtf_ciphers.BGVRuntime {
 	return p.rt
 }

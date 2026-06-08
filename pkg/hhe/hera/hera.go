@@ -99,6 +99,10 @@ func (h *Hera) Decrypt(ciphertexts []*rlwe.Ciphertext, plainSize int) ([]uint64,
 	return h.DecryptTransciphered(ciphertexts, plainSize)
 }
 
+func (h *Hera) KeyEncrypted() []*rlwe.Ciphertext {
+	return h.key
+}
+
 func (h *Hera) Runtime() *rtf_ciphers.BGVRuntime {
 	return h.rt
 }

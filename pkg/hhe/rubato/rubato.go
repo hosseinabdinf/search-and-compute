@@ -99,6 +99,10 @@ func (r *Rubato) Decrypt(ciphertexts []*rlwe.Ciphertext, plainSize int) ([]uint6
 	return r.DecryptTransciphered(ciphertexts, plainSize)
 }
 
+func (r *Rubato) KeyEncrypted() []*rlwe.Ciphertext {
+	return r.key
+}
+
 func (r *Rubato) Runtime() *rtf_ciphers.BGVRuntime {
 	return r.rt
 }
