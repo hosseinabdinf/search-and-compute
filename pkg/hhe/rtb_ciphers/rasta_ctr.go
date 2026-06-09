@@ -28,7 +28,7 @@ func NewRastaCTR(key_ []uint8, params_ ckks.Parameters, btpParams_ bootstrapping
 	if err != nil {
 		return nil, err
 	}
-	rtb.SetDebug(true)
+	rtb.SetDebug(false)
 	Matrices := make([][][]float64, round+1)
 	Vectors := make([][]float64, round+1)
 	for i := 0; i < round+1; i++ {
@@ -151,7 +151,7 @@ func (cipher *RastaCTR) bootstrapState(state []*rlwe.Ciphertext) {
 
 func (cipher *RastaCTR) RoundFunction(state []*rlwe.Ciphertext) {
 	// SubByte
-	cipher.debugf("Chain index before sbox: %d, scale: %f\n", state[0].Level(), state[0].LogScale())
+	//cipher.debugf("Chain index before sbox: %d, scale: %f\n", state[0].Level(), state[0].LogScale())
 	stateCopy := make([]*rlwe.Ciphertext, len(state))
 	parallelFor(rastaBlockSize, func(i int) {
 		evalCopy := cipher.Evaluator.ShallowCopy()

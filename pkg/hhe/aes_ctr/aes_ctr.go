@@ -37,7 +37,7 @@ func NewAESCtr(key_ []uint8, params_ ckks.Parameters, btpParams_ bootstrapping.P
 	if err != nil {
 		return nil, err
 	}
-	rtb.SetDebug(true)
+	rtb.SetDebug(false)
 	aes := &AESCtr{
 		RtBCipher: rtb,
 		blockSize: aesBlockSize,

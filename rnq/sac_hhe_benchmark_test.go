@@ -158,7 +158,7 @@ func (c *HheResultCollector) PrintLaTeX(b *testing.B, caption, label, outputPath
 }
 
 func getAESCtrParams() (ckks.Parameters, bootstrapping.Parameters) {
-	LogN := 10
+	LogN := 15
 	LogDefaultScale := 35
 
 	q0 := []int{36}                                // 3) ScaleDown & 4) ModUp
@@ -226,29 +226,94 @@ func getAESCtrParams() (ckks.Parameters, bootstrapping.Parameters) {
 }
 
 func getRastaCtrParams() (ckks.Parameters, bootstrapping.Parameters) {
-	return getAESCtrParams()
+	LogN := 15
+	LogDefaultScale := 41
+
+	q0 := []int{42}                                // 3) ScaleDown & 4) ModUp
+	qiSlotsToCoeffs := []int{41, 41}               // 1) SlotsToCoeffs
+	qiCircuitSlots := []int{41, 41}                // 0) Circuit in the slot domain
+	qiEvalMod := []int{42, 42, 42, 42, 42, 42, 42} // 6) EvalMod
+	qiCoeffsToSlots := []int{40, 40, 40}           // 5) CoeffsToSlots
+
+	LogQ := append(q0, qiSlotsToCoeffs...)
+	LogQ = append(LogQ, qiCircuitSlots...)
+	LogQ = append(LogQ, qiEvalMod...)
+	LogQ = append(LogQ, qiCoeffsToSlots...)
+
+	params, err := ckks.NewParametersFromLiteral(ckks.ParametersLiteral{
+		LogN:            LogN,
+		LogQ:            LogQ,
+		LogP:            []int{42, 42, 42, 42, 42},
+		LogDefaultScale: LogDefaultScale,
+		Xs:              ring.Ternary{H: 256},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	CoeffsToSlotsParameters := dft.MatrixLiteral{
+		Type:         dft.HomomorphicEncode,
+		Format:       dft.RepackImagAsReal,
+		LogSlots:     params.LogMaxSlots(),
+		LevelQ:       params.MaxLevelQ(),
+		LevelP:       params.MaxLevelP(),
+		LogBSGSRatio: 1,
+		Levels:       []int{1, 1, 1},
+	}
+
+	Mod1ParametersLiteral := mod1.ParametersLiteral{
+		LevelQ:          params.MaxLevel() - CoeffsToSlotsParameters.Depth(true),
+		LogScale:        42,
+		Mod1Type:        mod1.CosDiscrete,
+		Mod1Degree:      124,
+		DoubleAngle:     0,
+		K:               12,
+		LogMessageRatio: 1,
+		Mod1InvDegree:   0,
+	}
+
+	SlotsToCoeffsParameters := dft.MatrixLiteral{
+		Type:         dft.HomomorphicDecode,
+		LogSlots:     params.LogMaxSlots(),
+		LogBSGSRatio: 1,
+		LevelP:       params.MaxLevelP(),
+		Levels:       []int{1, 1},
+	}
+
+	SlotsToCoeffsParameters.LevelQ = len(SlotsToCoeffsParameters.Levels)
+
+	btpParams := bootstrapping.Parameters{
+		ResidualParameters:      params,
+		BootstrappingParameters: params,
+		SlotsToCoeffsParameters: SlotsToCoeffsParameters,
+		Mod1ParametersLiteral:   Mod1ParametersLiteral,
+		CoeffsToSlotsParameters: CoeffsToSlotsParameters,
+		EphemeralSecretWeight:   32,
+		CircuitOrder:            bootstrapping.DecodeThenModUp,
+	}
+	return params, btpParams
 }
 
 func BenchmarkHHE(b *testing.B) {
 	collector := NewHheResultCollector()
 
-	//b.Log("Running Hera HHE Benchmarks...")
-	//runHeraBench(b, collector)
-	//
-	//b.Log("Running Pasta HHE Benchmarks...")
-	//runPastaBench(b, collector)
-	//
-	//b.Log("Running Pasta2 HHE Benchmarks...")
-	//runPasta2Bench(b, collector)
-	//
+	b.Log("Running Hera HHE Benchmarks...")
+	runHeraBench(b, collector)
+
 	b.Log("Running Rubato HHE Benchmarks...")
 	runRubatoBench(b, collector)
-	//
-	//b.Log("Running AES-CTR HHE Benchmarks...")
-	//runAESCTRBench(b, collector)
-	//
-	//b.Log("Running Rasta-CTR HHE Benchmarks...")
-	//runRastaCTRBench(b, collector)
+
+	b.Log("Running Pasta HHE Benchmarks...")
+	runPastaBench(b, collector)
+
+	b.Log("Running Pasta2 HHE Benchmarks...")
+	runPasta2Bench(b, collector)
+
+	b.Log("Running AES-CTR HHE Benchmarks...")
+	runAESCTRBench(b, collector)
+
+	b.Log("Running Rasta-CTR HHE Benchmarks...")
+	runRastaCTRBench(b, collector)
 
 	collector.PrintLaTeX(b, "HHE Benchmark Results", "tab:hhe-benchmarks", "bench_tables/hhe_benchmarks.tex")
 }
@@ -276,6 +341,7 @@ func runHeraBench(b *testing.B, collector *HheResultCollector) {
 	}
 	nonce := []byte{1, 2, 3, 4, 5, 6, 7, 8}
 	dataSymEnc := symHera.EncryptWithNonce(data, nonce)
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("Hera/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
@@ -336,19 +402,27 @@ func runHeraBench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("Hera", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("Hera/Decryption", func(b *testing.B) {
-		_ = hheHera.EncryptSymmetricKey(key)
-		cts, _ := hheHera.TranscipherSymCiphertext(dataSymEnc, nonce)
+		if cachedCts == nil {
+			if err := hheHera.EncryptSymmetricKey(key); err != nil {
+				b.Fatalf("EncryptSymmetricKey: %v", err)
+			}
+			cachedCts, err = hheHera.TranscipherSymCiphertext(dataSymEnc, nonce)
+			if err != nil {
+				b.Fatalf("TranscipherSymCiphertext: %v", err)
+			}
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			plain, err := hheHera.Decrypt(cts, len(data))
+			plain, err := hheHera.Decrypt(cachedCts, len(data))
 			if err != nil {
 				b.Fatalf("Decrypt: %v", err)
 			}
@@ -390,6 +464,7 @@ func runPastaBench(b *testing.B, collector *HheResultCollector) {
 	}
 	nonce := []byte{1, 2, 3, 4, 5, 6, 7, 8}
 	dataSymEnc := symPasta.EncryptWithNonce(data, nonce)
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("Pasta/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
@@ -450,19 +525,27 @@ func runPastaBench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("Pasta", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("Pasta/Decryption", func(b *testing.B) {
-		_ = hhePasta.EncryptSymmetricKey(key)
-		cts, _ := hhePasta.TranscipherSymCiphertext(dataSymEnc, nonce)
+		if cachedCts == nil {
+			if err := hhePasta.EncryptSymmetricKey(key); err != nil {
+				b.Fatalf("EncryptSymmetricKey: %v", err)
+			}
+			cachedCts, err = hhePasta.TranscipherSymCiphertext(dataSymEnc, nonce)
+			if err != nil {
+				b.Fatalf("TranscipherSymCiphertext: %v", err)
+			}
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			plain, err := hhePasta.Decrypt(cts, len(data))
+			plain, err := hhePasta.Decrypt(cachedCts, len(data))
 			if err != nil {
 				b.Fatalf("Decrypt: %v", err)
 			}
@@ -502,8 +585,9 @@ func runPasta2Bench(b *testing.B, collector *HheResultCollector) {
 	for i := range data {
 		data[i] = uint64(i % int(skeParams.Modulus))
 	}
-	nonce := sympasta2.NonceCounterSeed([]byte{1, 2, 3, 4, 5, 6, 7, 8}, 0)
+	nonce := []byte{1, 2, 3, 4, 5, 6, 7, 8}
 	dataSymEnc := symPasta2.EncryptWithNonce(data, nonce)
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("Pasta2/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
@@ -564,19 +648,27 @@ func runPasta2Bench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("Pasta2", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("Pasta2/Decryption", func(b *testing.B) {
-		_ = hhePasta2.EncryptSymmetricKey(key)
-		cts, _ := hhePasta2.TranscipherSymCiphertext(dataSymEnc, nonce)
+		if cachedCts == nil {
+			if err := hhePasta2.EncryptSymmetricKey(key); err != nil {
+				b.Fatalf("EncryptSymmetricKey: %v", err)
+			}
+			cachedCts, err = hhePasta2.TranscipherSymCiphertext(dataSymEnc, nonce)
+			if err != nil {
+				b.Fatalf("TranscipherSymCiphertext: %v", err)
+			}
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			plain, err := hhePasta2.Decrypt(cts, len(data))
+			plain, err := hhePasta2.Decrypt(cachedCts, len(data))
 			if err != nil {
 				b.Fatalf("Decrypt: %v", err)
 			}
@@ -624,6 +716,7 @@ func runRubatoBench(b *testing.B, collector *HheResultCollector) {
 	}
 	nonce := []byte{1, 2, 3, 4, 5, 6, 7, 8}
 	dataSymEnc := symRubato.EncryptWithNonce(data, nonce)
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("Rubato/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
@@ -684,19 +777,27 @@ func runRubatoBench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("Rubato", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("Rubato/Decryption", func(b *testing.B) {
-		_ = hheRubato.EncryptSymmetricKey(key)
-		cts, _ := hheRubato.TranscipherSymCiphertext(dataSymEnc, nonce)
+		if cachedCts == nil {
+			if err := hheRubato.EncryptSymmetricKey(key); err != nil {
+				b.Fatalf("EncryptSymmetricKey: %v", err)
+			}
+			cachedCts, err = hheRubato.TranscipherSymCiphertext(dataSymEnc, nonce)
+			if err != nil {
+				b.Fatalf("TranscipherSymCiphertext: %v", err)
+			}
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			plain, err := hheRubato.Decrypt(cts, len(data))
+			plain, err := hheRubato.Decrypt(cachedCts, len(data))
 			if err != nil {
 				b.Fatalf("Decrypt: %v", err)
 			}
@@ -746,6 +847,7 @@ func runAESCTRBench(b *testing.B, collector *HheResultCollector) {
 	if err != nil {
 		b.Fatalf("NewAESCTR: %v", err)
 	}
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("AES-CTR/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
@@ -806,20 +908,23 @@ func runAESCTRBench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("AES-CTR", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("AES-CTR/Decryption", func(b *testing.B) {
-		aes.EncryptKey()
-		cts := aes.HEDecrypt(data, bits)
+		if cachedCts == nil {
+			aes.EncryptKey()
+			cachedCts = aes.HEDecrypt(data, bits)
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			for j := 0; j < len(cts); j++ {
-				plain := decryptor.DecryptNew(cts[j])
+			for j := 0; j < len(cachedCts); j++ {
+				plain := decryptor.DecryptNew(cachedCts[j])
 				runtime.KeepAlive(plain)
 			}
 		}
@@ -864,13 +969,18 @@ func runRastaCTRBench(b *testing.B, collector *HheResultCollector) {
 	}
 
 	symSKE := adapters.NewRTFRastaSKE(rasta.Rasta6Param351)
+	skeKey, err := symSKE.Gen()
+	if err != nil {
+		b.Fatalf("Gen: %v", err)
+	}
+	var cachedCts []*rlwe.Ciphertext
 
 	b.Run("Rasta-CTR/SKEEncData", func(b *testing.B) {
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			res, err := symSKE.Enc(key, data)
+			res, err := symSKE.Enc(skeKey, data)
 			if err != nil {
 				b.Fatalf("Encrypt: %v", err)
 			}
@@ -882,7 +992,7 @@ func runRastaCTRBench(b *testing.B, collector *HheResultCollector) {
 		nsPerOp := float64(b.Elapsed().Nanoseconds()) / float64(b.N)
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
-		res, _ := symSKE.Enc(key, data)
+		res, _ := symSKE.Enc(skeKey, data)
 		symSize := len(res)
 
 		collector.Add("Rasta-CTR", "SKE EncData", nsPerOp/1e6, bytesOp/1024.0, float64(symSize)/1024.0)
@@ -924,20 +1034,23 @@ func runRastaCTRBench(b *testing.B, collector *HheResultCollector) {
 		bytesOp := float64(memEnd.TotalAlloc-memStart.TotalAlloc) / float64(b.N)
 
 		outSize := ciphertextSliceSize(cts)
+		cachedCts = cts
 
 		collector.Add("Rasta-CTR", "HHE Transcipher", nsPerOp/1e6, bytesOp/1024.0, float64(outSize)/1024.0)
 	})
 
 	b.Run("Rasta-CTR/Decryption", func(b *testing.B) {
-		rastaCtr.EncryptKey()
-		cts := rastaCtr.HEDecrypt(data, bits)
+		if cachedCts == nil {
+			rastaCtr.EncryptKey()
+			cachedCts = rastaCtr.HEDecrypt(data, bits)
+		}
 
 		var memStart, memEnd runtime.MemStats
 		runtime.ReadMemStats(&memStart)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			for j := 0; j < len(cts); j++ {
-				plain := decryptor.DecryptNew(cts[j])
+			for j := 0; j < len(cachedCts); j++ {
+				plain := decryptor.DecryptNew(cachedCts[j])
 				runtime.KeepAlive(plain)
 			}
 		}

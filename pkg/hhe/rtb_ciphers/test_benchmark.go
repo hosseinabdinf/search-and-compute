@@ -157,5 +157,5 @@ func RastaParam14() {
 	rasta, err := NewRastaCTR(symmetricKey, params, btpParams, evk, encoder, encryptor, decryptor, iv)
 	panicOnError(err, "create Rasta CTR")
 	rasta.HEDecrypt(symmetricKey, 351)
-	// rasta.DebugTest(symmetricKey, 351)
+	//rasta.DebugTest(symmetricKey, 351)
 }

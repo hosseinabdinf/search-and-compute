@@ -92,7 +92,7 @@ var ntlBenchSKEs = []ntlBenchSKE{
 	},
 }
 
-func BenchmarkNTLSetupParallel(b *testing.B) {
+func BenchmarkDSSESetupParallel(b *testing.B) {
 	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
@@ -135,7 +135,7 @@ func BenchmarkNTLSetupParallel(b *testing.B) {
 	})
 }
 
-// func BenchmarkNTLSetup(b *testing.B) {
+// func BenchmarkDSSESetup(b *testing.B) {
 // 	for _, scheme := range ntlBenchSKEs {
 // 		for _, size := range ntlBenchSizes {
 // 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -160,7 +160,7 @@ func BenchmarkNTLSetupParallel(b *testing.B) {
 // 	}
 // }
 
-func BenchmarkNTLSearchParallel(b *testing.B) {
+func BenchmarkDSSESearchParallel(b *testing.B) {
 	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
@@ -205,7 +205,7 @@ func BenchmarkNTLSearchParallel(b *testing.B) {
 	})
 }
 
-// func BenchmarkNTLSearch(b *testing.B) {
+// func BenchmarkDSSESearch(b *testing.B) {
 // 	for _, scheme := range ntlBenchSKEs {
 // 		for _, size := range ntlBenchSizes {
 // 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -232,7 +232,7 @@ func BenchmarkNTLSearchParallel(b *testing.B) {
 // 	}
 // }
 
-func BenchmarkNTLAddFileParallel(b *testing.B) {
+func BenchmarkDSSEAddFileParallel(b *testing.B) {
 	var latexCollector BenchResultCollector
 	workers := runtime.GOMAXPROCS(0)
 	for _, scheme := range ntlBenchSKEs {
@@ -277,7 +277,7 @@ func BenchmarkNTLAddFileParallel(b *testing.B) {
 	})
 }
 
-// func BenchmarkNTLAddFile(b *testing.B) {
+// func BenchmarkDSSEAddFile(b *testing.B) {
 // 	for _, scheme := range ntlBenchSKEs {
 // 		for _, size := range ntlBenchSizes {
 // 			b.Run(benchName(scheme.name, size), func(b *testing.B) {
@@ -304,7 +304,7 @@ func BenchmarkNTLAddFileParallel(b *testing.B) {
 // 	}
 // }
 
-func BenchmarkNTLDeleteFile(b *testing.B) {
+func BenchmarkDSSEDeleteFile(b *testing.B) {
 	var latexCollector BenchResultCollector
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
@@ -346,7 +346,7 @@ func BenchmarkNTLDeleteFile(b *testing.B) {
 	})
 }
 
-func BenchmarkNTLDecryptFile(b *testing.B) {
+func BenchmarkDSSEDecryptFile(b *testing.B) {
 	var latexCollector BenchResultCollector
 	for _, scheme := range ntlBenchSKEs {
 		for _, size := range ntlBenchSizes {
