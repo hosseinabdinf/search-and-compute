@@ -3,9 +3,9 @@ package bootstrapping
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/mod1"
 	"math"
 	"math/bits"
-	"reveal-no-query/pkg/hhe/utils/mod1"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/ring"

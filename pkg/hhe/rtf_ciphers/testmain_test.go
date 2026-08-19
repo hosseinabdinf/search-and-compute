@@ -2,9 +2,9 @@ package rtf_ciphers_test
 
 import (
 	"fmt"
-	"reveal-no-query/pkg/hhe/hera"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	symhera "reveal-no-query/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/pkg/hhe/hera"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	symhera "github.com/hosseinabdinf/sac/pkg/ske/hera"
 	"sync"
 	"testing"
 )

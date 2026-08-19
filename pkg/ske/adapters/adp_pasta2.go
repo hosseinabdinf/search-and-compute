@@ -2,8 +2,8 @@ package adapters
 
 import (
 	"fmt"
-	rtf "reveal-no-query/pkg/ske"
-	pasta3 "reveal-no-query/pkg/ske/pasta2"
+	rtf "github.com/hosseinabdinf/sac/pkg/ske"
+	pasta3 "github.com/hosseinabdinf/sac/pkg/ske/pasta2"
 )
 
 const rtfPasta2SchemeID = "RTF-PASTA2"

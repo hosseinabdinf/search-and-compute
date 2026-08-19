@@ -2,10 +2,10 @@ package rtf_ciphers
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	symrubato "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg"
+	symrubato "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 
-	"reveal-no-query/utils"
+	"github.com/hosseinabdinf/sac/utils"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"golang.org/x/crypto/sha3"

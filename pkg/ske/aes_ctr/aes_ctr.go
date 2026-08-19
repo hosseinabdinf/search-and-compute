@@ -6,8 +6,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"io"
-	"reveal-no-query/pkg/ske"
 )
 
 const (

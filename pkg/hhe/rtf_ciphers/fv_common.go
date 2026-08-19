@@ -2,7 +2,7 @@ package rtf_ciphers
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
+	"github.com/hosseinabdinf/sac/pkg"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"

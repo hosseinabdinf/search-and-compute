@@ -41,3 +41,8 @@ zone
 zone/
 rnq/bench_tables
 _tests/
+
+
+.agents/
+.codebase-memory/
+skills-lock.json

@@ -1,8 +1,8 @@
 package pasta2
 
 import (
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	sympasta2 "reveal-no-query/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	sympasta2 "github.com/hosseinabdinf/sac/pkg/ske/pasta2"
 )
 
 type Preset int

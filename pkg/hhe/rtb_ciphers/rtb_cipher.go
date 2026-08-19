@@ -2,12 +2,12 @@ package rtb_ciphers
 
 import (
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg"
 	"math"
 	"math/bits"
-	"reveal-no-query/pkg"
 	"runtime"
 
-	"reveal-no-query/pkg/hhe/utils/bootstrapping"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/bootstrapping"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"

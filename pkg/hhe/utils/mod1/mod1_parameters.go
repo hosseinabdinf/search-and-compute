@@ -7,7 +7,7 @@ import (
 	"math/big"
 	"math/bits"
 
-	"reveal-no-query/pkg/hhe/utils/cosine"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/cosine"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"

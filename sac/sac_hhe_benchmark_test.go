@@ -1,4 +1,4 @@
-package rnq
+package sac
 
 import (
 	"fmt"
@@ -8,21 +8,21 @@ import (
 	"strings"
 	"testing"
 
-	"reveal-no-query/pkg/hhe/aes_ctr"
-	HeraHHE "reveal-no-query/pkg/hhe/hera"
-	PastaHHE "reveal-no-query/pkg/hhe/pasta"
-	Pasta2HHE "reveal-no-query/pkg/hhe/pasta2"
-	"reveal-no-query/pkg/hhe/rtb_ciphers"
-	RubatoHHE "reveal-no-query/pkg/hhe/rubato"
-	"reveal-no-query/pkg/hhe/utils/bootstrapping"
-	"reveal-no-query/pkg/hhe/utils/mod1"
-	"reveal-no-query/pkg/ske/adapters"
-	symaes "reveal-no-query/pkg/ske/aes_ctr"
-	symhera "reveal-no-query/pkg/ske/hera"
-	sympasta "reveal-no-query/pkg/ske/pasta"
-	sympasta2 "reveal-no-query/pkg/ske/pasta2"
-	"reveal-no-query/pkg/ske/rasta"
-	symrubato "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg/hhe/aes_ctr"
+	HeraHHE "github.com/hosseinabdinf/sac/pkg/hhe/hera"
+	PastaHHE "github.com/hosseinabdinf/sac/pkg/hhe/pasta"
+	Pasta2HHE "github.com/hosseinabdinf/sac/pkg/hhe/pasta2"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtb_ciphers"
+	RubatoHHE "github.com/hosseinabdinf/sac/pkg/hhe/rubato"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/bootstrapping"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/mod1"
+	"github.com/hosseinabdinf/sac/pkg/ske/adapters"
+	symaes "github.com/hosseinabdinf/sac/pkg/ske/aes_ctr"
+	symhera "github.com/hosseinabdinf/sac/pkg/ske/hera"
+	sympasta "github.com/hosseinabdinf/sac/pkg/ske/pasta"
+	sympasta2 "github.com/hosseinabdinf/sac/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg/ske/rasta"
+	symrubato "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 
 	"github.com/tuneinsight/lattigo/v6/circuits/ckks/dft"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"

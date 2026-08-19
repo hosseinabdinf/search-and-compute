@@ -1,9 +1,9 @@
 package pasta
 
 import (
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	"reveal-no-query/pkg/ske/pasta"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta"
 	"testing"
 
 	"github.com/stretchr/testify/require"

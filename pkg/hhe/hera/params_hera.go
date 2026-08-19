@@ -1,8 +1,8 @@
 package hera
 
 import (
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	symhera "reveal-no-query/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	symhera "github.com/hosseinabdinf/sac/pkg/ske/hera"
 )
 
 type HeraPreset int

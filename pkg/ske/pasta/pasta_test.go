@@ -2,11 +2,11 @@ package pasta
 
 import (
 	"crypto/rand"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"reflect"
-	"reveal-no-query/pkg/ske"
 	"testing"
 
-	"reveal-no-query/utils"
+	"github.com/hosseinabdinf/sac/utils"
 )
 
 func TestPasta3(t *testing.T) {

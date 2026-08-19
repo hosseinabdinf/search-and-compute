@@ -2,10 +2,10 @@ package rubato
 
 import (
 	"encoding/binary"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	"github.com/hosseinabdinf/sac/utils"
 	"math"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/ske"
-	"reveal-no-query/utils"
 	"runtime"
 )
 

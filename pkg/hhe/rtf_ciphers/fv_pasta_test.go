@@ -2,10 +2,10 @@ package rtf_ciphers_test
 
 import (
 	"encoding/binary"
-	sympasta "reveal-no-query/pkg/ske/pasta"
+	sympasta "github.com/hosseinabdinf/sac/pkg/ske/pasta"
 	"testing"
 
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
 
 	"github.com/stretchr/testify/require"
 )

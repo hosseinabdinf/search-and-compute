@@ -3,7 +3,7 @@ package rtb_ciphers
 import (
 	"errors"
 
-	"reveal-no-query/pkg/hhe/utils/bootstrapping"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/bootstrapping"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )

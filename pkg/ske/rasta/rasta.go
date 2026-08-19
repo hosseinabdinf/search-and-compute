@@ -5,8 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"io"
-	"reveal-no-query/pkg/ske"
 
 	"golang.org/x/crypto/sha3"
 )

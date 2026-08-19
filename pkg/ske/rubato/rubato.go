@@ -3,9 +3,9 @@ package rubato
 import (
 	"crypto/rand"
 	"fmt"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 
-	mUtils "reveal-no-query/utils"
+	mUtils "github.com/hosseinabdinf/sac/utils"
 
 	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/utils/sampling"

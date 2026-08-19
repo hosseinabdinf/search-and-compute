@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 
-	utilsmath "reveal-no-query/utils/math"
+	utilsmath "github.com/hosseinabdinf/sac/utils/math"
 )
 
 // Mode represents the Pasta2 execution mode

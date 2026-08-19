@@ -3,9 +3,9 @@ package hera
 import (
 	"crypto/rand"
 	"fmt"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 
-	"reveal-no-query/utils"
+	"github.com/hosseinabdinf/sac/utils"
 
 	"golang.org/x/crypto/sha3"
 )

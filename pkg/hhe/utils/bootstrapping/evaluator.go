@@ -2,10 +2,10 @@ package bootstrapping
 
 import (
 	"fmt"
+	mod2 "github.com/hosseinabdinf/sac/pkg/hhe/utils/mod1"
 	"math"
 	"math/big"
 	"math/bits"
-	mod2 "reveal-no-query/pkg/hhe/utils/mod1"
 
 	"github.com/tuneinsight/lattigo/v6/circuits/ckks/dft"
 	"github.com/tuneinsight/lattigo/v6/circuits/ckks/polynomial"

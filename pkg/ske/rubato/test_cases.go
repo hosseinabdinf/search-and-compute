@@ -1,6 +1,6 @@
 package rubato
 
-import "reveal-no-query/pkg/ske"
+import "github.com/hosseinabdinf/sac/pkg/ske"
 
 type TestCase int
 

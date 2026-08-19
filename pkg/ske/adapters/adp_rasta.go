@@ -2,8 +2,8 @@ package adapters
 
 import (
 	"fmt"
-	rtf "reveal-no-query/pkg/ske"
-	rasta2 "reveal-no-query/pkg/ske/rasta"
+	rtf "github.com/hosseinabdinf/sac/pkg/ske"
+	rasta2 "github.com/hosseinabdinf/sac/pkg/ske/rasta"
 )
 
 const rtfRastaSchemeID = "RTF-RASTA"

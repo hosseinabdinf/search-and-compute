@@ -1,8 +1,8 @@
 package rubato
 
 import (
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	symrubato "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	symrubato "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 )
 
 type Preset int

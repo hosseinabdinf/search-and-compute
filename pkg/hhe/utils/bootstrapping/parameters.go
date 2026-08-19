@@ -3,7 +3,7 @@ package bootstrapping
 import (
 	"encoding/json"
 	"fmt"
-	"reveal-no-query/pkg/hhe/utils/mod1"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/mod1"
 
 	"github.com/google/go-cmp/cmp"
 

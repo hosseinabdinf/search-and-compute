@@ -2,8 +2,8 @@ package rasta
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"runtime"
 )
 

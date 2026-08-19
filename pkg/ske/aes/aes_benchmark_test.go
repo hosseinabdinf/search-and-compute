@@ -1,7 +1,7 @@
 package aes
 
 import (
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"testing"
 )
 

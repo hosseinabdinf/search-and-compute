@@ -4,11 +4,11 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	"github.com/hosseinabdinf/sac/utils"
 	"math/bits"
-	"reveal-no-query/pkg/ske"
-	"reveal-no-query/utils"
 
-	utilsmath "reveal-no-query/utils/math"
+	utilsmath "github.com/hosseinabdinf/sac/utils/math"
 
 	"golang.org/x/crypto/sha3"
 )

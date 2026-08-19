@@ -1,4 +1,4 @@
-package rnq
+package sac
 
 import (
 	"fmt"
@@ -171,8 +171,8 @@ type NtlBenchMetrics struct {
 //
 // Usage (inside your benchmark, after b.StopTimer()):
 //
-//	result := rnq.CollectResult(b, "Setup", scheme.name, size.name, metrics)
-//	rnq.AppendResult(&allResults, result)
+//	result := sac.CollectResult(b, "Setup", scheme.name, size.name, metrics)
+//	sac.AppendResult(&allResults, result)
 func CollectResult(
 	b *testing.B,
 	suite, scheme, size string,
@@ -515,7 +515,7 @@ func (c *BenchResultCollector) PrintLaTeX(b *testing.B, cfg LaTeXConfig) {
 
 // Example: replace BenchmarkNTLSetupParallel's inner body with this pattern.
 //
-//	var collector rnq.BenchResultCollector
+//	var collector sac.BenchResultCollector
 //
 //	func BenchmarkNTLSetupParallel(b *testing.B) {
 //	    workers := runtime.GOMAXPROCS(0)
@@ -539,7 +539,7 @@ func (c *BenchResultCollector) PrintLaTeX(b *testing.B, cfg LaTeXConfig) {
 //	                b.ReportMetric(float64(workers), "workers")
 //
 //	                // ── NEW: collect for LaTeX ──────────────────────────────
-//	                result := rnq.CollectResult(b, "Setup", scheme.name, size.name,
+//	                result := sac.CollectResult(b, "Setup", scheme.name, size.name,
 //	                    metrics,
 //	                    float64(b.Elapsed().Nanoseconds())/float64(b.N),
 //	                    float64(testing.AllocsPerRun(0, func(){})), // heap via B/op below
@@ -549,9 +549,9 @@ func (c *BenchResultCollector) PrintLaTeX(b *testing.B, cfg LaTeXConfig) {
 //	        }
 //	    }
 //	    // Print full LaTeX table once after all sub-benchmarks finish.
-//	    cfg := rnq.LaTeXConfig{
-//	        Columns:  []rnq.Column{rnq.ColTimeMs, rnq.ColThroughputKBs, rnq.ColTotalComm, rnq.ColTotalStorage},
-//	        ByteUnit: rnq.UnitMB,
+//	    cfg := sac.LaTeXConfig{
+//	        Columns:  []sac.Column{sac.ColTimeMs, sac.ColThroughputKBs, sac.ColTotalComm, sac.ColTotalStorage},
+//	        ByteUnit: sac.UnitMB,
 //	        Caption:  "NTL Setup benchmark (parallel, 12 workers)",
 //	        Label:    "tab:ntl-setup",
 //	    }

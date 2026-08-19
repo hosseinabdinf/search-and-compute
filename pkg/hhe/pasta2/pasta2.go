@@ -2,10 +2,10 @@ package pasta2
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	"reveal-no-query/pkg/ske"
-	sympasta2 "reveal-no-query/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	sympasta2 "github.com/hosseinabdinf/sac/pkg/ske/pasta2"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )

@@ -2,9 +2,9 @@ package rtf_ciphers
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	symhera "reveal-no-query/pkg/ske/hera"
-	"reveal-no-query/utils"
+	"github.com/hosseinabdinf/sac/pkg"
+	symhera "github.com/hosseinabdinf/sac/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/utils"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"golang.org/x/crypto/sha3"

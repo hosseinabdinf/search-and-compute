@@ -2,14 +2,14 @@ package adapters
 
 import (
 	"bytes"
-	"reveal-no-query/pkg/ske/hera"
-	"reveal-no-query/pkg/ske/pasta"
-	"reveal-no-query/pkg/ske/pasta2"
-	"reveal-no-query/pkg/ske/rasta"
-	"reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg/ske/rasta"
+	"github.com/hosseinabdinf/sac/pkg/ske/rubato"
 	"testing"
 
-	"reveal-no-query/pkg/ntl"
+	"github.com/hosseinabdinf/sac/pkg/ntl"
 )
 
 func TestRTFHeraSKERoundTrip(t *testing.T) {

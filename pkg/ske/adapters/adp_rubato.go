@@ -3,8 +3,8 @@ package adapters
 import (
 	"errors"
 	"fmt"
-	rtf "reveal-no-query/pkg/ske"
-	rubato2 "reveal-no-query/pkg/ske/rubato"
+	rtf "github.com/hosseinabdinf/sac/pkg/ske"
+	rubato2 "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 )
 
 const rtfRubatoSchemeID = "RTF-RUBATO"

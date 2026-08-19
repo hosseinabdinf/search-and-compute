@@ -1,8 +1,8 @@
 package pasta2
 
 import (
-	"reveal-no-query/pkg"
-	pasta3 "reveal-no-query/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg"
+	pasta3 "github.com/hosseinabdinf/sac/pkg/ske/pasta2"
 	"testing"
 
 	"github.com/stretchr/testify/require"

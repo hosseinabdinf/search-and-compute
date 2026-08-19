@@ -2,10 +2,10 @@ package pasta
 
 import (
 	"crypto/rand"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"testing"
 
-	"reveal-no-query/utils"
+	"github.com/hosseinabdinf/sac/utils"
 )
 
 func BenchmarkPasta3(b *testing.B) {

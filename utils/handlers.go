@@ -4,9 +4,9 @@ import (
 	"crypto/rand"
 	"encoding/csv"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 	"math"
 	"os"
-	"reveal-no-query/pkg/ske"
 	"strings"
 
 	"github.com/tuneinsight/lattigo/v6/utils/sampling"

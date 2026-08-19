@@ -3,10 +3,10 @@ package rtf_ciphers
 import (
 	"encoding/binary"
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta2"
 	"math/bits"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/ske"
-	"reveal-no-query/pkg/ske/pasta2"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"

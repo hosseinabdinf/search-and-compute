@@ -3,9 +3,9 @@ package rtb_ciphers
 import (
 	"flag"
 	"fmt"
-	"reveal-no-query/pkg/hhe/utils/mod1"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/mod1"
 
-	"reveal-no-query/pkg/hhe/utils/bootstrapping"
+	"github.com/hosseinabdinf/sac/pkg/hhe/utils/bootstrapping"
 
 	"github.com/tuneinsight/lattigo/v6/circuits/ckks/dft"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"

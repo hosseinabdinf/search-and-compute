@@ -1,6 +1,6 @@
 package rtf_ciphers
 
-import "reveal-no-query/utils"
+import "github.com/hosseinabdinf/sac/utils"
 
 // PackCoefficientsBitReversed mirrors the _old RtF coefficient placement where
 // the first and second halves are written in bit-reversed order.

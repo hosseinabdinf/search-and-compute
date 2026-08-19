@@ -2,8 +2,8 @@ package adapters
 
 import (
 	"fmt"
-	rtf "reveal-no-query/pkg/ske"
-	hera2 "reveal-no-query/pkg/ske/hera"
+	rtf "github.com/hosseinabdinf/sac/pkg/ske"
+	hera2 "github.com/hosseinabdinf/sac/pkg/ske/hera"
 )
 
 const rtfHeraSchemeID = "RTF-HERA"

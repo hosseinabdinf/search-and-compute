@@ -2,10 +2,10 @@ package rubato
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	"reveal-no-query/pkg/ske"
-	symrubato "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	symrubato "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )

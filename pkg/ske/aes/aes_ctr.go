@@ -5,7 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"fmt"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 )
 
 type AESCtr interface {

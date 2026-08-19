@@ -2,10 +2,10 @@ package hera
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	"reveal-no-query/pkg/ske"
-	symhera "reveal-no-query/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	symhera "github.com/hosseinabdinf/sac/pkg/ske/hera"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )

@@ -1,9 +1,9 @@
 package rubato
 
 import (
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/rtf_ciphers"
-	rubato2 "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rtf_ciphers"
+	rubato2 "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 	"testing"
 
 	"github.com/stretchr/testify/require"

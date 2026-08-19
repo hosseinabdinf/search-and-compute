@@ -1,4 +1,4 @@
-module reveal-no-query
+module github.com/hosseinabdinf/sac
 
 go 1.26.0
 

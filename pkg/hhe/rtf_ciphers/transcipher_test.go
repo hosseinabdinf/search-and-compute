@@ -1,14 +1,14 @@
 package rtf_ciphers_test
 
 import (
-	"reveal-no-query/pkg"
-	"reveal-no-query/pkg/hhe/hera"
-	"reveal-no-query/pkg/hhe/pasta"
-	"reveal-no-query/pkg/hhe/rubato"
-	"reveal-no-query/pkg/ske"
-	hera2 "reveal-no-query/pkg/ske/hera"
-	pasta2 "reveal-no-query/pkg/ske/pasta"
-	rubato2 "reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg"
+	"github.com/hosseinabdinf/sac/pkg/hhe/hera"
+	"github.com/hosseinabdinf/sac/pkg/hhe/pasta"
+	"github.com/hosseinabdinf/sac/pkg/hhe/rubato"
+	"github.com/hosseinabdinf/sac/pkg/ske"
+	hera2 "github.com/hosseinabdinf/sac/pkg/ske/hera"
+	pasta2 "github.com/hosseinabdinf/sac/pkg/ske/pasta"
+	rubato2 "github.com/hosseinabdinf/sac/pkg/ske/rubato"
 	"testing"
 
 	"github.com/stretchr/testify/require"

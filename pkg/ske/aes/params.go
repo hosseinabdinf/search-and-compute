@@ -2,7 +2,7 @@ package aes
 
 import (
 	"fmt"
-	"reveal-no-query/pkg/ske"
+	"github.com/hosseinabdinf/sac/pkg/ske"
 )
 
 type Parameter interface {

@@ -1,19 +1,19 @@
-package rnq
+package sac
 
 import (
 	"fmt"
-	"reveal-no-query/pkg/ske/hera"
-	"reveal-no-query/pkg/ske/pasta"
-	"reveal-no-query/pkg/ske/pasta2"
-	"reveal-no-query/pkg/ske/rasta"
-	"reveal-no-query/pkg/ske/rubato"
+	"github.com/hosseinabdinf/sac/pkg/ske/hera"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta"
+	"github.com/hosseinabdinf/sac/pkg/ske/pasta2"
+	"github.com/hosseinabdinf/sac/pkg/ske/rasta"
+	"github.com/hosseinabdinf/sac/pkg/ske/rubato"
 	"runtime"
 	"sort"
 	"testing"
 
-	"reveal-no-query/pkg/ntl"
-	"reveal-no-query/pkg/ske/adapters"
-	"reveal-no-query/pkg/ske/aes_ctr"
+	"github.com/hosseinabdinf/sac/pkg/ntl"
+	"github.com/hosseinabdinf/sac/pkg/ske/adapters"
+	"github.com/hosseinabdinf/sac/pkg/ske/aes_ctr"
 )
 
 const benchKeyword = "common"

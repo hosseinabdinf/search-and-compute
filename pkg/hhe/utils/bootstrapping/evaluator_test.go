@@ -2,7 +2,7 @@ package bootstrapping
 
 import (
 	"fmt"
-	"reveal-no-query/pkg"
+	"github.com/hosseinabdinf/sac/pkg"
 	"runtime"
 	"testing"
 

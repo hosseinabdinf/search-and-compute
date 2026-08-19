@@ -2,10 +2,10 @@ package rtf_ciphers
 
 import (
 	"fmt"
+	"github.com/hosseinabdinf/sac/pkg"
+	sympasta "github.com/hosseinabdinf/sac/pkg/ske/pasta"
+	"github.com/hosseinabdinf/sac/utils"
 	"math/bits"
-	"reveal-no-query/pkg"
-	sympasta "reveal-no-query/pkg/ske/pasta"
-	"reveal-no-query/utils"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"

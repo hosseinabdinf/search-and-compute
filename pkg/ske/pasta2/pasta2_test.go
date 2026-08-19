@@ -2,9 +2,9 @@ package pasta2
 
 import (
 	"encoding/binary"
+	sym "github.com/hosseinabdinf/sac/pkg/ske"
 	"math/big"
 	"reflect"
-	sym "reveal-no-query/pkg/ske"
 	"testing"
 )
 
