@@ -13,6 +13,17 @@ func AddFile(client *ClientState, csp *CSPState, fileID FileID, content string) 
 // AddFileBytes encrypts plaintext and inserts one encrypted Dict entry for each
 // unique keyword. It is the op=add branch of the paper's Update algorithm.
 func AddFileBytes(client *ClientState, csp *CSPState, fileID FileID, plaintext []byte, keywords []Keyword) error {
+	return addFile(client, csp, fileID, plaintext, keywords, true)
+}
+
+// AddHandle inserts encrypted keyword-to-handle associations without storing a
+// payload in NTL. Use SearchHandles when payload ciphertexts belong to another
+// storage layer.
+func AddHandle(client *ClientState, csp *CSPState, fileID FileID, keywords []Keyword) error {
+	return addFile(client, csp, fileID, nil, keywords, false)
+}
+
+func addFile(client *ClientState, csp *CSPState, fileID FileID, plaintext []byte, keywords []Keyword, storePayload bool) error {
 	if err := validateStates(client, csp); err != nil {
 		return err
 	}
@@ -46,9 +57,13 @@ func AddFileBytes(client *ClientState, csp *CSPState, fileID FileID, plaintext [
 		newNoFiles[stateKey] = pos
 	}
 
-	cipherFile, err := client.SKE.Enc(client.Keys.KSKE, encodeFileValue(fileID, plaintext))
-	if err != nil {
-		return fmt.Errorf("SKE.Enc file: %w", err)
+	var cipherFile []byte
+	if storePayload {
+		var err error
+		cipherFile, err = client.SKE.Enc(client.Keys.KSKE, encodeFileValue(fileID, plaintext))
+		if err != nil {
+			return fmt.Errorf("SKE.Enc file: %w", err)
+		}
 	}
 
 	for stateKey, pos := range newNoFiles {
@@ -253,6 +268,20 @@ func CreateDeleteToken(fileID FileID) *UpdateToken {
 // keyword into a fresh epoch, filters file IDs marked in ToDelete, compacts the
 // remaining row, and returns encrypted files for live results.
 func Search(client *ClientState, csp *CSPState, keyword Keyword) (*SearchResult, error) {
+	return search(client, csp, keyword, true)
+}
+
+// SearchHandles executes the SSE search and refresh workflow but returns only
+// matching opaque handles. It does not read payloads from NTL storage.
+func SearchHandles(client *ClientState, csp *CSPState, keyword Keyword) ([]FileID, error) {
+	result, err := search(client, csp, keyword, false)
+	if err != nil {
+		return nil, err
+	}
+	return result.FileIDs, nil
+}
+
+func search(client *ClientState, csp *CSPState, keyword Keyword, includeCiphertexts bool) (*SearchResult, error) {
 	if err := validateStates(client, csp); err != nil {
 		return nil, err
 	}
@@ -318,13 +347,16 @@ func Search(client *ClientState, csp *CSPState, keyword Keyword) (*SearchResult,
 		newEntries = append(newEntries, DictEntry{Address: newAddr, Value: newValue})
 	}
 
-	ciphertexts := make(map[FileID][]byte, len(liveIDs))
-	for _, fileID := range liveIDs {
-		cipherFile, ok := csp.Ciphertexts[fileID]
-		if !ok {
-			return nil, fmt.Errorf("missing encrypted file for %s", fileID)
+	var ciphertexts map[FileID][]byte
+	if includeCiphertexts {
+		ciphertexts = make(map[FileID][]byte, len(liveIDs))
+		for _, fileID := range liveIDs {
+			cipherFile, ok := csp.Ciphertexts[fileID]
+			if !ok {
+				return nil, fmt.Errorf("missing encrypted file for %s", fileID)
+			}
+			ciphertexts[fileID] = cloneBytes(cipherFile)
 		}
-		ciphertexts[fileID] = cloneBytes(cipherFile)
 	}
 
 	// Commit CSP and TA state only after every decrypt, re-encrypt, collision,
