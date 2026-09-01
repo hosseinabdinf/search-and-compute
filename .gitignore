@@ -35,11 +35,11 @@ ml/.venv
 .idea
 
 outlogs/
-pkg/ske/rubato/
+#pkg/ske/rubato/
 
 zone
 zone/
-rnq/bench_tables
+sac/bench_tables
 _tests/
 
 
